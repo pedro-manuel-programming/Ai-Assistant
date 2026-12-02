@@ -1,0 +1,18 @@
+#!/bin/sh
+
+set -e
+
+MAVEN_VERSION="3.9.9"
+MAVEN_HOME="${MAVEN_USER_HOME:-$HOME/.m2}/wrapper/dists/apache-maven-${MAVEN_VERSION}"
+MAVEN_DIR="$MAVEN_HOME/apache-maven-${MAVEN_VERSION}"
+MAVEN_ARCHIVE="$MAVEN_HOME/apache-maven-${MAVEN_VERSION}-bin.tar.gz"
+
+if [ ! -x "$MAVEN_DIR/bin/mvn" ]; then
+    mkdir -p "$MAVEN_HOME"
+    if [ ! -f "$MAVEN_ARCHIVE" ]; then
+        curl -fsSL "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${MAVEN_VERSION}/apache-maven-${MAVEN_VERSION}-bin.tar.gz" -o "$MAVEN_ARCHIVE"
+    fi
+    tar -xzf "$MAVEN_ARCHIVE" -C "$MAVEN_HOME"
+fi
+
+exec "$MAVEN_DIR/bin/mvn" "$@"

@@ -1,0 +1,20 @@
+services:
+  harnness-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      SPRING_AI_OPENAI_API_KEY: ${OPENROUTER_API_KEY}
+      SPRING_PROFILES_ACTIVE: dev
+    volumes:
+      - .:/workspace
+      - maven-cache:/root/.m2
+    working_dir: /workspace
+    command: ["./mvnw", "spring-boot:run"]
+
+volumes:
+  maven-cache:
