@@ -5,10 +5,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 
 import com.example.harnness.Tools.Mcp.Contracts.McpInputDto;
+import com.example.harnness.Tools.Mcp.Contracts.RemoteMcpInputDto;
 
 import lombok.RequiredArgsConstructor;
 
-@Service
+@Service("runtimeMcpService")
 @RequiredArgsConstructor
 public class McpService {
 
@@ -34,7 +35,26 @@ public class McpService {
         mcpPool.addAllLocalMcp(user, inputs);
     }
 
+    public void addRemoteMcp(String user, RemoteMcpInputDto input) {
+        if (input == null) {
+            throw new IllegalArgumentException("Remote MCP input cannot be null");
+        }
+        mcpPool.addRemoteMcp(user, input);
+    }
+
     public void startLocalMcp(String user, String mcpName) {
         mcpPool.startLocalMcp(user, mcpName);
+    }
+
+    public void startRemoteMcp(String user, String mcpName) {
+        mcpPool.startRemoteMcp(user, mcpName);
+    }
+
+    public void assignRemoteMcpToProfile(String user, String profile, String mcpName) {
+        mcpPool.assignRemoteMcpToProfile(user, profile, mcpName);
+    }
+
+    public void assignLocalMcpToProfile(String user, String profile, String mcpName) {
+        mcpPool.assignLocalMcpToProfile(user, profile, mcpName);
     }
 }

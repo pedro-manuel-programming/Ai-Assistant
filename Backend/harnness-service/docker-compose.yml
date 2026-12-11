@@ -10,11 +10,16 @@ services:
     environment:
       SPRING_AI_OPENAI_API_KEY: ${OPENROUTER_API_KEY}
       SPRING_PROFILES_ACTIVE: dev
+      MYSQL_URL: ${MYSQL_URL:-jdbc:mysql://host.docker.internal:3307/harnness}
+      MYSQL_USERNAME: ${MYSQL_USERNAME:-harnness}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-harnness_dev_password}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - .:/workspace
       - maven-cache:/root/.m2
     working_dir: /workspace
-    command: ["./mvnw", "spring-boot:run"]
+    command: ["sh", "-c", "sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw spring-boot:run"]
 
 volumes:
   maven-cache:

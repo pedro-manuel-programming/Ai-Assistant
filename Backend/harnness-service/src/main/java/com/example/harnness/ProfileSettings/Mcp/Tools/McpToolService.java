@@ -1,0 +1,59 @@
+package com.example.harnness.ProfileSettings.Mcp.Tools;
+
+import java.util.List;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import lombok.RequiredArgsConstructor;
+
+import com.example.harnness.ProfileSettings.Mcp.Mcp;
+import com.example.harnness.ProfileSettings.Mcp.McpRepo;
+
+@Service
+@RequiredArgsConstructor
+public class McpToolService {
+
+    private final McpToolRepo mcpToolRepo;
+    private final McpRepo mcpRepo;
+
+    @Transactional(readOnly = true)
+    public List<McpTool> findAll(Long mcpId) {
+        return mcpToolRepo.findAllByMcp_Id(mcpId);
+    }
+
+    @Transactional(readOnly = true)
+    public McpTool findByName(Long mcpId, String name) {
+        return mcpToolRepo.findByMcp_IdAndName(mcpId, name)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Tool not found: " + name));
+    }
+
+    @Transactional
+    public McpTool save(McpTool tool) {
+        return mcpToolRepo.save(tool);
+    }
+
+    @Transactional
+    public void synchronize(Mcp mcp, Collection<String> discoveredNames) {
+        Map<String, McpTool> existing = new HashMap<>();
+        mcp.getTools().forEach(tool -> existing.put(tool.getName(), tool));
+
+        mcp.getTools().removeIf(tool -> !discoveredNames.contains(tool.getName()));
+        for (String name : discoveredNames) {
+            if (!existing.containsKey(name)) {
+                McpTool tool = new McpTool();
+                tool.setName(name);
+                tool.setMcp(mcp);
+                mcp.getTools().add(tool);
+            }
+        }
+        mcpRepo.save(mcp);
+    }
+}

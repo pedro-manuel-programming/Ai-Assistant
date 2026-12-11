@@ -1,0 +1,16 @@
+{
+  "name": "@harnness/sdk-vite-jsx",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/harnness-sdk.js",
+  "module": "./dist/harnness-sdk.js",
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}

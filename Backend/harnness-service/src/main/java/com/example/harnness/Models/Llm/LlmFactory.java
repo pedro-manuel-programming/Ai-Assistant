@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import com.example.harnness.Models.Llm.Contracts.Llm;
 import com.example.harnness.Models.Llm.Providers.OpenAiFormat;
+import com.example.harnness.Models.Llm.Security.Guardrails;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -16,11 +17,12 @@ public class LlmFactory {
 
     private  final Environment environment;
     private final LlmOptionsMapper llmOptionsMapper;
+    private final Guardrails guardrails;
 
     public Llm create(String api_format){
         switch (api_format) {
             case "open-ai":
-                return new OpenAiFormat(environment, llmOptionsMapper);
+                return new OpenAiFormat(environment, llmOptionsMapper, guardrails);
         
             default:
                 return null;

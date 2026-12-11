@@ -1,0 +1,39 @@
+import { HarnnessClient } from "./client.js";
+import { createUserController } from "./api/user/index.js";
+import { createProfileSettingsController } from "./api/profile-settings/index.js";
+import { createProfileMcpController } from "./api/profile-mcp/index.js";
+import { createRuntimeMcpController } from "./api/runtime-mcp/index.js";
+import { createGlobalContextController } from "./api/global-context/index.js";
+import { createChatController } from "./api/chat/index.js";
+import { createCallController } from "./api/call/index.js";
+import { createLlmController } from "./api/llm/index.js";
+
+export const createHarnnessClient = options => {
+  const client = new HarnnessClient(options);
+  return {
+    client,
+    users: createUserController(client),
+    profileSettings: createProfileSettingsController(client),
+    profileMcps: createProfileMcpController(client),
+    runtimeMcps: createRuntimeMcpController(client),
+    globalContext: createGlobalContextController(client),
+    chats: createChatController(client),
+    calls: createCallController(client),
+    llm: createLlmController(client)
+  };
+};
+
+export { HarnnessClient } from "./client.js";
+export { ApiError } from "./errors/index.js";
+export { createPersistentStore, STORAGE_KEY } from "./store/persistentStore.js";
+export { UserDto } from "./api/user/UserDto.js";
+export { ProfileSettingsDto } from "./api/profile-settings/ProfileSettingsDto.js";
+export { McpDto } from "./api/profile-mcp/McpDto.js";
+export { McpStatusDto } from "./api/runtime-mcp/McpStatusDto.js";
+export { GlobalContextDto } from "./api/global-context/GlobalContextDto.js";
+export { ChatDto } from "./api/chat/ChatDto.js";
+export { ChatHistoryDto } from "./api/chat/ChatHistoryDto.js";
+export { CallDto } from "./api/call/CallDto.js";
+export { QuestionDto } from "./api/call/QuestionDto.js";
+export { ResponseDto } from "./api/call/ResponseDto.js";
+export { LlmResponseDto } from "./api/llm/LlmResponseDto.js";

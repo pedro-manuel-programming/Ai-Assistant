@@ -1,0 +1,39 @@
+services:
+  zipline-db:
+    image: postgres:16
+    container_name: harnness-zipline-db-dev
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRESQL_USER:-zipline}
+      POSTGRES_PASSWORD: ${POSTGRESQL_PASSWORD:-zipline_dev_password}
+      POSTGRES_DB: ${POSTGRESQL_DB:-zipline}
+    volumes:
+      - zipline-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "zipline"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zipline:
+    image: ghcr.io/diced/zipline:latest
+    container_name: harnness-zipline-dev
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgres://${POSTGRESQL_USER:-zipline}:${POSTGRESQL_PASSWORD:-zipline_dev_password}@zipline-db:5432/${POSTGRESQL_DB:-zipline}
+      CORE_SECRET: ${CORE_SECRET:-harnness_zipline_dev_secret_change_me}
+    depends_on:
+      zipline-db:
+        condition: service_healthy
+    volumes:
+      - ./documents:/zipline/uploads
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://0.0.0.0:3000/api/healthcheck"]
+      interval: 15s
+      timeout: 2s
+      retries: 3
+
+volumes:
+  zipline-db-data:

@@ -67,4 +67,33 @@ class LlmControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM));
     }
+
+    @Test
+    void userCallStreamsModelResponseForUser() throws Exception {
+        when(llmService.userCall(
+                "alice",
+                "open-ai/open_router",
+                "openai/gpt-4o-mini",
+                "You are helpful.",
+                "Hello",
+                null,
+                null,
+                null,
+                null
+        ))
+                .thenReturn(Flux.just(
+                        LlmResponse.builder()
+                                .metadata(false)
+                                .text("Hello")
+                                .build()));
+
+        mockMvc.perform(get("/llm/userCall")
+                        .param("user", "alice")
+                        .param("path", "open-ai/open_router")
+                        .param("model", "openai/gpt-4o-mini")
+                        .param("systemPrompt", "You are helpful.")
+                        .param("userPrompt", "Hello"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM));
+    }
 }
