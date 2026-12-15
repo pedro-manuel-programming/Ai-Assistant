@@ -4,7 +4,7 @@ const STORAGE_KEY = "harnness-user-data";
 
 export class UserData {
   constructor({
-    userId = 4,
+    userId = 1,
     email = "test@example.com",
     storage = globalThis.localStorage
   } = {}) {
@@ -18,6 +18,17 @@ export class UserData {
 
   getLabs() {
     return [...this.labs];
+  }
+
+  setIdentity(userId, email) {
+    this.userId = userId;
+    this.email = email;
+    this.labs = [];
+    this.save();
+  }
+
+  getDefaultLabId() {
+    return this.labs.find(lab => lab.name?.toLowerCase() === "default")?.id ?? null;
   }
 
   addLab(lab) {
@@ -57,6 +68,12 @@ export class UserData {
   }
 
   async loadLabs(api) {
+    const users = await api.users.findAll();
+    const user = users[0];
+
+    this.userId = user.id;
+    this.save();
+
     const profiles = await api.profileSettings.findAll(this.userId);
     this.labs = await Promise.all(profiles.map(async profile => {
       const lab = new LabDto(profile);

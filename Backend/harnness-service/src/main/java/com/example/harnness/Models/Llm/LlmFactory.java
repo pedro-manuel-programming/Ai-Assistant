@@ -23,9 +23,8 @@ public class LlmFactory {
         switch (api_format) {
             case "open-ai":
                 return new OpenAiFormat(environment, llmOptionsMapper, guardrails);
-        
             default:
-                return null;
+                throw new IllegalArgumentException("Unsupported LLM API format: " + api_format);
         }
     }
 }

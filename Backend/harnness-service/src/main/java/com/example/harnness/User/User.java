@@ -38,6 +38,14 @@ public class User {
     private String email;
 
     @JsonIgnore
+    @Column(name = "password_hash")
+    private String passwordHash;
+
+    @JsonIgnore
+    @Column(name = "google_subject", unique = true)
+    private String googleSubject;
+
+    @JsonIgnore
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProfileSettings> profileSettings = new ArrayList<>();
 }

@@ -98,11 +98,17 @@ public class UserService {
 
         for (SseEmitter emitter : subscribers) {
             try {
+                Map<String, Object> event = new java.util.HashMap<>();
+                event.put("notificationId", notificationId);
+                event.put("message", message);
+                if (message.contains("question-options")) {
+                    event.put("options", List.of(
+                            Map.of("label", "Allow", "method", "POST", "url", "/users/" + userId + "/notifications/" + notificationId + "/solve?solution=allow"),
+                            Map.of("label", "Deny", "method", "POST", "url", "/users/" + userId + "/notifications/" + notificationId + "/solve?solution=deny")));
+                }
                 emitter.send(SseEmitter.event()
                         .name("notification")
-                        .data(Map.of(
-                                "notificationId", notificationId,
-                                "message", message)));
+                        .data(event));
             } catch (Exception exception) {
                 removeSubscriber(userId, emitter);
             }

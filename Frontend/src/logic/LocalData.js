@@ -37,11 +37,24 @@ export class LocalData {
     this.notify();
   }
 
+  setCurrentUserId(userId, email = this.currentUserEmail) {
+    this.currentUserId = userId;
+    this.currentUserEmail = email;
+    this.save();
+    this.notify();
+  }
+
   changeCurrentChat(chat) {
     this.currentChat = null;
     this.currentChat = chat;
     this.currentChatHistory = [];
     this.chatSelectionToken += 1;
+    this.save();
+    this.notify();
+  }
+
+  updateCurrentChat(chat) {
+    this.currentChat = chat;
     this.save();
     this.notify();
   }
@@ -52,21 +65,21 @@ export class LocalData {
     this.notify();
   }
 
-  addChatHistoryRound(questionContent, responseContent, attachments = []) {
+  addChatHistoryRound(questionContent, responseContent, attachments = [], media = [], mcpApp = null, inputTokens = 0) {
     this.currentChatHistory = [...this.currentChatHistory, {
-      question: { content: questionContent, attachments },
-      response: responseContent ? { content: responseContent } : null
+      question: { content: questionContent, attachments, inputTokens },
+      response: responseContent || media.length || mcpApp ? { content: responseContent || "", media, mcp_app: mcpApp } : null
     }];
     this.save();
     this.notify();
   }
 
-  updateLastChatHistoryResponse(responseContent) {
+  updateLastChatHistoryResponse(responseContent, media = [], mcpApp = null, responseId = null, inputTokens = 0, outputTokens = 0) {
     const lastRound = this.currentChatHistory.at(-1);
     if (!lastRound) return;
     this.currentChatHistory = [
       ...this.currentChatHistory.slice(0, -1),
-      { ...lastRound, response: responseContent ? { content: responseContent } : null }
+        { ...lastRound, question: { ...lastRound.question, inputTokens }, response: responseContent || media.length || mcpApp ? { content: responseContent || "", media, mcp_app: mcpApp, responseId, outputTokens } : null }
     ];
     this.save();
     this.notify();

@@ -10,13 +10,14 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import com.example.harnness.Models.Llm.LlmController;
+import com.example.harnness.Controller.LlmController;
 import com.example.harnness.Models.Llm.LlmService;
 import com.example.harnness.Models.Llm.Contracts.LlmResponse;
+import com.example.harnness.Models.Llm.Contracts.LlmModelDto;
 
 import reactor.core.publisher.Flux;
 
@@ -26,18 +27,20 @@ class LlmControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private LlmService llmService;
 
     @Test
     void listModelsReturnsAvailableModels() throws Exception {
         when(llmService.listModels("open-ai/open_router"))
-                .thenReturn(List.of("openai/gpt-4o-mini", "anthropic/claude-3.5-sonnet"));
+                .thenReturn(List.of(
+                        new LlmModelDto("openai/gpt-4o-mini", "GPT-4o Mini", null, null, java.util.Map.of(), List.of(), java.util.Map.of()),
+                        new LlmModelDto("anthropic/claude-3.5-sonnet", "Claude 3.5 Sonnet", null, null, java.util.Map.of(), List.of(), java.util.Map.of())));
 
         mockMvc.perform(get("/llm/listModels")
                         .param("path", "open-ai/open_router"))
                 .andExpect(status().isOk())
-                .andExpect(content().json("[\"openai/gpt-4o-mini\",\"anthropic/claude-3.5-sonnet\"]"));
+                .andExpect(content().json("[{\"id\":\"openai/gpt-4o-mini\",\"name\":\"GPT-4o Mini\",\"architecture\":{},\"supportedParameters\":[],\"pricing\":{}},{\"id\":\"anthropic/claude-3.5-sonnet\",\"name\":\"Claude 3.5 Sonnet\",\"architecture\":{},\"supportedParameters\":[],\"pricing\":{}}]"));
     }
 
     @Test

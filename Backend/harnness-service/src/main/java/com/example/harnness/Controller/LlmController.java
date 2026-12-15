@@ -1,0 +1,100 @@
+package com.example.harnness.Controller;
+
+import java.util.List;
+import java.util.Set;
+
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.example.harnness.Models.Llm.Contracts.LlmOptions;
+import com.example.harnness.Models.Llm.Contracts.LlmResponse;
+import com.example.harnness.Models.Llm.Contracts.LlmModelDto;
+import com.example.harnness.Models.Llm.LlmService;
+import com.example.harnness.User.UserService;
+
+import lombok.RequiredArgsConstructor;
+import reactor.core.publisher.Flux;
+
+@RestController
+@RequestMapping("/llm")
+@RequiredArgsConstructor
+public class LlmController {
+
+    private final LlmService llmService;
+    private final UserService userService;
+
+    @GetMapping("/listModels")
+    public List<LlmModelDto> listModels(@RequestParam String path) {
+        // Return the provider's available models and their capability metadata.
+        return llmService.listModels(path);
+    }
+
+    @GetMapping(value = "/call", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<LlmResponse> call(
+            @RequestParam String path,
+            @RequestParam String model,
+            @RequestParam(required = false) String systemPrompt,
+            @RequestParam String userPrompt,
+            @RequestParam(required = false) LlmOptions options
+        ) {
+        // Stream a model response for requests that do not belong to a specific user session.
+        return llmService.call(path, model, systemPrompt, userPrompt, options);
+    }
+
+    @GetMapping(value = "/userCall", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<LlmResponse> userCall(
+            Authentication authentication,
+            @RequestParam(required = false) String user,
+            @RequestParam String path,
+            @RequestParam String model,
+            @RequestParam(required = false) String systemPrompt,
+            @RequestParam String userPrompt,
+            @RequestParam(required = false) LlmOptions options,
+            @RequestParam(required = false) String profile,
+            @RequestParam(required = false) Long chatId,
+            @RequestParam(required = false) Set<String> filters
+        ) {
+        // Stream a user-scoped response with profile, chat, and tool-filter context.
+        return llmService.userCall(
+                authenticatedEmail(authentication),
+                path,
+                model,
+                systemPrompt,
+                userPrompt,
+                options,
+                profile,
+                chatId,
+                filters);
+    }
+
+    @PostMapping(value = "/userCall", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<LlmResponse> userCallMultipart(
+            Authentication authentication,
+            @RequestParam(required = false) String user,
+            @RequestParam String path,
+            @RequestParam String model,
+            @RequestParam(required = false) String systemPrompt,
+            @RequestParam String userPrompt,
+            @RequestParam(required = false) LlmOptions options,
+            @RequestParam(required = false) String profile,
+            @RequestParam(required = false) Long chatId,
+            @RequestParam(required = false) Set<String> filters,
+            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+        // Stream a user-scoped response while forwarding uploaded files for document-capable models.
+        return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
+                options, profile, chatId, filters,
+                files == null ? List.of() : files);
+    }
+
+    private String authenticatedEmail(Authentication authentication) {
+        return userService.findById(Long.valueOf(authentication.getName())).getEmail();
+    }
+}

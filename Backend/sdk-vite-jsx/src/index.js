@@ -7,11 +7,21 @@ import { createGlobalContextController } from "./api/global-context/index.js";
 import { createChatController } from "./api/chat/index.js";
 import { createCallController } from "./api/call/index.js";
 import { createLlmController } from "./api/llm/index.js";
+import { createFileController } from "./api/files/index.js";
+import { createNativeToolsController } from "./api/native-tools/index.js";
 
 export const createHarnnessClient = options => {
   const client = new HarnnessClient(options);
   return {
     client,
+    auth: {
+      register: body => client.authenticate("/auth/register", body),
+      login: body => client.authenticate("/auth/login", body),
+      google: credential => client.authenticate("/auth/google", { credential }),
+      refresh: () => client.refreshAuthentication(),
+      logout: () => client.clearAuthentication(),
+      getIdentity: () => client.getIdentity()
+    },
     users: createUserController(client),
     profileSettings: createProfileSettingsController(client),
     profileMcps: createProfileMcpController(client),
@@ -19,7 +29,9 @@ export const createHarnnessClient = options => {
     globalContext: createGlobalContextController(client),
     chats: createChatController(client),
     calls: createCallController(client),
-    llm: createLlmController(client)
+    llm: createLlmController(client),
+    files: createFileController(client),
+    nativeTools: createNativeToolsController(client)
   };
 };
 
@@ -37,3 +49,4 @@ export { CallDto } from "./api/call/CallDto.js";
 export { QuestionDto } from "./api/call/QuestionDto.js";
 export { ResponseDto } from "./api/call/ResponseDto.js";
 export { LlmResponseDto } from "./api/llm/LlmResponseDto.js";
+export { FileDto } from "./api/files/FileDto.js";

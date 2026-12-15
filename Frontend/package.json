@@ -9,7 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@harnness/sdk-vite-jsx": "file:../Backend/sdk-vite-jsx",
+    "@harnness/sdk-vite-jsx": "file:../sdk",
     "@tailwindcss/vite": "^4.3.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

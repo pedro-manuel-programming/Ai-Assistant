@@ -1,5 +1,9 @@
 FROM eclipse-temurin:17-jdk
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nodejs npm \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /workspace
 
 COPY mvnw pom.xml ./

@@ -8,7 +8,7 @@ import com.example.harnness.Models.Llm.Contracts.LlmOptions;
 @Component
 public class LlmOptionsMapper {
 
-    public OpenAiChatOptions toOpenAiChatOptions(LlmOptions options) {
+    public OpenAiChatOptions.Builder toOpenAiChatOptions(LlmOptions options) {
         if (options == null || options.getModel() == null || options.getModel().isBlank()) {
             throw new IllegalArgumentException("Model cannot be null or blank");
         }
@@ -44,7 +44,7 @@ public class LlmOptionsMapper {
             builder.topLogprobs(options.getTopLogprobs());
         }
         if (options.getN() != null) {
-            builder.N(options.getN());
+            builder.n(options.getN());
         }
         if (options.getOutputModalities() != null) {
             builder.outputModalities(options.getOutputModalities());
@@ -74,6 +74,6 @@ public class LlmOptionsMapper {
             builder.reasoningEffort(options.getReasoningEffort());
         }
 
-        return builder.build();
+        return builder;
     }
 }

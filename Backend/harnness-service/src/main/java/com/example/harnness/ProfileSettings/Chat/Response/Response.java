@@ -31,6 +31,12 @@ public class Response {
     @Column(columnDefinition = "LONGTEXT", nullable = false)
     private String content;
 
+    @Column(name = "media_metadata", columnDefinition = "LONGTEXT")
+    private String mediaMetadata;
+
+    @Column(name = "mcp_app_metadata", columnDefinition = "LONGTEXT")
+    private String mcpAppMetadata;
+
     @OneToOne(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "consumed_id", unique = true)
     private Consumed consumed;

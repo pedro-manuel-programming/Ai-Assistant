@@ -2,3 +2,5 @@
 target/
 .idea/
 *.iml
+storage/files/*
+!storage/files/.gitkeep

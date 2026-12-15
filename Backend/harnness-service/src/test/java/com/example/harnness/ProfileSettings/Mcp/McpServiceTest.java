@@ -13,6 +13,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
+import com.example.harnness.Tools.Mcp.McpStorage.McpRepo;
+import com.example.harnness.Tools.Mcp.McpStorage.McpService;
 
 @ExtendWith(MockitoExtension.class)
 class McpServiceTest {

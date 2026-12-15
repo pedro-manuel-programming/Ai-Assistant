@@ -16,10 +16,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.ProfileSettings.Mcp.Mcp;
-import com.example.harnness.ProfileSettings.Mcp.enums.McpLoadPolicy;
 import com.example.harnness.User.UserRepo;
 import com.example.harnness.Tools.Mcp.McpPool;
+import com.example.harnness.Tools.Mcp.McpAppContext;
+import com.example.harnness.Tools.Mcp.McpAppToolCallback;
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
+import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
+import com.example.harnness.Tools.Native.LlmExtender;
+import com.example.harnness.Tools.Native.NativeToolService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -32,6 +36,8 @@ public class McpRuntimeService {
     private final ProfileSettingsRepo profileSettingsRepo;
     private final UserRepo userRepo;
     private final McpPool mcpPool;
+    private final LlmExtender llmExtender;
+    private final NativeToolService nativeToolService;
     private final Map<String, Integer> retryAttempts = new ConcurrentHashMap<>();
     private final Map<String, Instant> retryAfter = new ConcurrentHashMap<>();
     private final Map<String, Mcp> failedMcps = new ConcurrentHashMap<>();
@@ -48,8 +54,16 @@ public class McpRuntimeService {
                 .forEach(mcp -> load(profile, mcp)));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ToolCallback> getToolsForProfile(String email, String profileName) {
+        return getToolsForProfile(email, profileName, null);
+    }
+
+    @Transactional
+    public List<ToolCallback> getToolsForProfile(
+            String email,
+            String profileName,
+            McpAppContext appContext) {
         Long userId = userRepo.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email))
                 .getId();
@@ -68,9 +82,37 @@ public class McpRuntimeService {
                     }
                 });
 
-        return mcpPool.getTools(email, profile.getMcps().stream()
+        List<ToolCallback> tools = new java.util.ArrayList<>(mcpPool.getTools(email, profile.getMcps().stream()
                 .filter(Mcp::isEnabled)
-                .toList());
+                .toList()));
+        if (appContext != null) {
+            tools = tools.stream()
+                    .map(tool -> new McpAppToolCallback(tool, email, mcpPool, appContext))
+                    .map(ToolCallback.class::cast)
+                    .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        }
+        tools.add(llmExtender.imageGenerationTool(userId, profile.getId()));
+        tools.add(llmExtender.imageModelsTool());
+        nativeToolService.ensureDefaults(profile);
+        return tools;
+    }
+
+
+    @Transactional
+    public void ensureStarted(Long userId, Long profileSettingsId, Long mcpId) {
+        ProfileSettings profile = profileSettingsRepo.findByIdAndUser_Id(profileSettingsId, userId)
+                .orElseThrow(() -> new IllegalArgumentException("Profile settings not found: " + profileSettingsId));
+        Mcp mcp = profile.getMcps().stream()
+                .filter(candidate -> mcpId.equals(candidate.getId()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("MCP not found: " + mcpId));
+        if (!mcp.isEnabled()) {
+            throw new IllegalArgumentException("MCP is disabled: " + mcp.getName());
+        }
+        String email = profile.getUser().getEmail();
+        if (!mcpPool.isLoaded(email, mcp.getName(), mcp.getType())) {
+            start(email, mcp.getName());
+        }
     }
 
     @Transactional(readOnly = true)
@@ -110,6 +152,7 @@ public class McpRuntimeService {
         });
     }
 
+    @Transactional
     public void start(String email, String mcpName) {
         Mcp mcp = findMcp(email, mcpName);
         if (!mcp.isEnabled()) {
@@ -125,6 +168,7 @@ public class McpRuntimeService {
         }
     }
 
+    @Transactional
     public void stop(String email, String mcpName) {
         Mcp mcp = findMcp(email, mcpName);
         mcpPool.stop(email, mcpName, mcp.getType());

@@ -11,7 +11,7 @@ import reactor.core.publisher.Flux;
 
 public interface Llm {
 
-    List<String> list(String provider);
+    List<LlmModelDto> list(String provider);
 
     Flux<LlmResponse> call(String provider,
         String system_prompt,
@@ -33,4 +33,5 @@ public interface Llm {
     ) {
         return call(provider, system_prompt, user_prompt, options, advisor, tools, media);
     }
+
 }

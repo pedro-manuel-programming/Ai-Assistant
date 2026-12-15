@@ -9,36 +9,6 @@ export const createRuntimeMcpController = client => {
       : [userOrFirst, firstOrSecond, second];
 
   return {
-  createUser: (user = client.email) => client.post(`/mcp/users/${user}`),
-  deleteUser: (user = client.email) => client.delete(`/mcp/users/${user}`),
-  addLocal: (userOrInput, input) => {
-    const [user, payload] = userAndValue(userOrInput, input);
-    return client.post(`/mcp/users/${user}/servers`, payload);
-  },
-  addLocalBulk: (userOrInputs, inputs) => {
-    const [user, payload] = userAndValue(userOrInputs, inputs);
-    return client.post(`/mcp/users/${user}/servers/bulk`, payload);
-  },
-  addRemote: (userOrInput, input) => {
-    const [user, payload] = userAndValue(userOrInput, input);
-    return client.post(`/mcp/users/${user}/remote-servers`, payload);
-  },
-  startLocal: (userOrMcpName, mcpName) => {
-    const [user, name] = userAndValue(userOrMcpName, mcpName);
-    return client.post(`/mcp/users/${user}/servers/${name}/start`);
-  },
-  startRemote: (userOrMcpName, mcpName) => {
-    const [user, name] = userAndValue(userOrMcpName, mcpName);
-    return client.post(`/mcp/users/${user}/remote-servers/${name}/start`);
-  },
-  assignRemote: (userOrProfile, profileOrMcpName, mcpName) => {
-    const [user, profile, name] = userAndValues(userOrProfile, profileOrMcpName, mcpName);
-    return client.post(`/mcp/users/${user}/profiles/${profile}/remote-servers/${name}`);
-  },
-  assignLocal: (userOrProfile, profileOrMcpName, mcpName) => {
-    const [user, profile, name] = userAndValues(userOrProfile, profileOrMcpName, mcpName);
-    return client.post(`/mcp/users/${user}/profiles/${profile}/servers/${name}`);
-  },
   start: (userOrMcpName, mcpName) => {
     const [user, name] = userAndValue(userOrMcpName, mcpName);
     return client.post(`/mcp/users/${user}/mcps/${name}/start`);

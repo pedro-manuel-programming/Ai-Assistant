@@ -3,10 +3,11 @@ package com.example.harnness.ProfileSettings;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.example.harnness.ProfileSettings.Mcp.Mcp;
 import com.example.harnness.User.User;
 import com.example.harnness.ProfileSettings.GlobalContext.GlobalContext;
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
 import com.example.harnness.ProfileSettings.Chat.Chat;
+import com.example.harnness.Tools.Native.NativeTool;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -58,6 +59,16 @@ public class ProfileSettings {
     @JsonAlias("documentsUrlUploader")
     private String documentsUrlUploader;
 
+    @Column(name = "documents_url_downloader", length = 2048)
+    @JsonProperty("documents_url_downloader")
+    @JsonAlias("documentsUrlDownloader")
+    private String documentsUrlDownloader;
+
+    @Column(name = "chat_name_nominator", length = 512)
+    @JsonProperty("chat_name_nominator")
+    @JsonAlias("chatNameNominator")
+    private String chatNameNominator;
+
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
@@ -78,4 +89,8 @@ public class ProfileSettings {
     @JsonIgnore
     @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Chat> chats = new ArrayList<>();
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<NativeTool> nativeTools = new ArrayList<>();
 }

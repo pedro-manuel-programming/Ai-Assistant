@@ -13,6 +13,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import tools.jackson.databind.ObjectMapper;
+
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
 import com.example.harnness.ProfileSettings.Chat.Call.Call;
@@ -40,6 +42,9 @@ class ChatServiceTest {
 
     @Mock
     private ChatMapper chatMapper;
+
+    @Mock
+    private ObjectMapper objectMapper;
 
     @InjectMocks
     private ChatService chatService;
@@ -91,7 +96,7 @@ class ChatServiceTest {
     }
 
     @Test
-    void addRoundCreatesQuestionAndResponseForChat() {
+    void addRoundCreatesQuestionAndResponseForChat() throws Exception {
         Chat chat = new Chat();
         when(chatRepo.findByIdAndProfileSettings_IdAndProfileSettings_User_Id(42L, 2L, 1L))
                 .thenReturn(Optional.of(chat));
@@ -99,6 +104,7 @@ class ChatServiceTest {
         ChatRoundDto round = new ChatRoundDto();
         round.setQuestionContent("Question");
         round.setResponseContent("Response");
+        when(objectMapper.writeValueAsString(any())).thenReturn("[]");
 
         chatService.addRound(1L, 2L, "alice@example.com-42", round);
 

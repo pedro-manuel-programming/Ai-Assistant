@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.example.harnness.User.User;
 import com.example.harnness.User.UserRepo;
+import com.example.harnness.Tools.Native.NativeToolService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -18,17 +19,25 @@ public class ProfileSettingsService {
 
     private final ProfileSettingsRepo profileSettingsRepo;
     private final UserRepo userRepo;
+    private final NativeToolService nativeToolService;
 
     @Transactional
     public ProfileSettings create(Long userId, ProfileSettings profileSettings) {
         profileSettings.setUser(findUser(userId));
-        return profileSettingsRepo.save(profileSettings);
+        ProfileSettings saved = profileSettingsRepo.save(profileSettings);
+        if (nativeToolService != null) nativeToolService.ensureDefaults(saved);
+        return applyLocalFileRoutes(userId, saved);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<ProfileSettings> findAll(Long userId) {
         findUser(userId);
-        return profileSettingsRepo.findAllByUser_Id(userId);
+        return profileSettingsRepo.findAllByUser_Id(userId).stream()
+                .map(profile -> {
+                    if (nativeToolService != null) nativeToolService.ensureDefaults(profile);
+                    return withLocalFileRoutes(userId, profile);
+                })
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -56,7 +65,9 @@ public class ProfileSettingsService {
         existing.setName(input.getName());
         existing.setDescription(input.getDescription());
         existing.setDocumentsUrlUploader(input.getDocumentsUrlUploader());
-        return profileSettingsRepo.save(existing);
+        existing.setDocumentsUrlDownloader(input.getDocumentsUrlDownloader());
+        existing.setChatNameNominator(input.getChatNameNominator());
+        return withLocalFileRoutes(userId, profileSettingsRepo.save(existing));
     }
 
     @Transactional
@@ -70,6 +81,22 @@ public class ProfileSettingsService {
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "User not found: " + userId));
+    }
+
+    private ProfileSettings withLocalFileRoutes(Long userId, ProfileSettings profile) {
+        ProfileSettings updated = applyLocalFileRoutes(userId, profile);
+        return profileSettingsRepo.save(updated);
+    }
+
+    private ProfileSettings applyLocalFileRoutes(Long userId, ProfileSettings profile) {
+        String base = "/users/" + userId + "/profile-settings/" + profile.getId() + "/files";
+        if (profile.getDocumentsUrlUploader() == null || profile.getDocumentsUrlUploader().isBlank()) {
+            profile.setDocumentsUrlUploader(base);
+        }
+        if (profile.getDocumentsUrlDownloader() == null || profile.getDocumentsUrlDownloader().isBlank()) {
+            profile.setDocumentsUrlDownloader(base + "/{fileName}");
+        }
+        return profile;
     }
 
     private ResponseStatusException notFound(Long id) {

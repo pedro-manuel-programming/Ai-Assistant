@@ -1,8 +1,11 @@
 package com.example.harnness.Models.Llm.Contracts;
 
+import java.util.List;
+
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
+import lombok.Builder.Default;
 
 @Getter 
 @Setter
@@ -13,4 +16,7 @@ public class LlmResponse {
     Object native_tokens;
     int input_tokens;
     int output_tokens;
+    @Default
+    List<LlmMediaDto> media = List.of();
+    McpAppDto mcp_app;
 }

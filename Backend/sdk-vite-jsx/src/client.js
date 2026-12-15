@@ -31,6 +31,60 @@ export class HarnnessClient {
     this.fetch = fetchImpl.bind(globalThis);
   }
 
+  getAccessToken() { return this.store.get().access_token || null; }
+
+  getRefreshToken() { return this.store.get().refresh_token || null; }
+
+  setTokens(tokens) {
+    this.store.set({
+      access_token: tokens.accessToken,
+      refresh_token: tokens.refreshToken
+    });
+    if (typeof CustomEvent !== "undefined") {
+      globalThis.dispatchEvent?.(new CustomEvent("harnness-auth-changed", { detail: { authenticated: true } }));
+    }
+    return tokens;
+  }
+
+  clearAuthentication() {
+    this.store.set({ access_token: undefined, refresh_token: undefined });
+    if (typeof CustomEvent !== "undefined") {
+      globalThis.dispatchEvent?.(new CustomEvent("harnness-auth-changed", { detail: { authenticated: false } }));
+    }
+  }
+
+  getIdentity() {
+    const token = this.getAccessToken();
+    if (!token) return null;
+    try {
+      const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      return { id: Number(payload.sub), email: payload.email };
+    } catch {
+      return null;
+    }
+  }
+
+  async authenticate(path, body) {
+    const tokens = await this.request(path, { method: "POST", body, skipAuthRefresh: true });
+    return this.setTokens(tokens);
+  }
+
+  async refreshAuthentication() {
+    const refreshToken = this.getRefreshToken();
+    if (!refreshToken) return null;
+    if (this.refreshPending) return this.refreshPending;
+    this.refreshPending = this.request("/auth/refresh", {
+      method: "POST",
+      body: { refreshToken },
+      skipAuthRefresh: true
+    }).then(tokens => this.getRefreshToken() === refreshToken ? this.setTokens(tokens) : null)
+      .catch(error => {
+        if (error.status === 401 && this.getRefreshToken() === refreshToken) this.clearAuthentication();
+        throw error;
+      }).finally(() => { this.refreshPending = null; });
+    return this.refreshPending;
+  }
+
   setBaseUrl(baseUrl) {
     this.baseUrl = baseUrl;
     this.store.set({ base_url: baseUrl });
@@ -45,7 +99,32 @@ export class HarnnessClient {
     this.store.clear();
   }
 
-  async request(path, { body, headers = {}, ...init } = {}) {
+  async send(path, request, skipAuthRefresh = false) {
+    const url = joinUrl(this.baseUrl, path);
+    const headers = new Headers(request.headers);
+    if (path.startsWith("/auth/")) {
+      headers.delete("Authorization");
+      return this.fetch(url, { ...request, headers });
+    }
+    const access = this.getAccessToken();
+    if (!access || headers.has("Authorization")) return this.fetch(url, request);
+    const identity = this.getIdentity();
+    headers.set("Authorization", `Bearer ${access}`);
+    const response = await this.fetch(url, { ...request, headers });
+    if (response.status !== 401 || skipAuthRefresh || request.signal?.aborted) return response;
+    if (this.getAccessToken() === access) {
+      if (!this.getRefreshToken()) {
+        this.clearAuthentication();
+        return response;
+      }
+      await this.refreshAuthentication();
+    }
+    if (!identity || this.getIdentity()?.id !== identity.id) return response;
+    headers.set("Authorization", `Bearer ${this.getAccessToken()}`);
+    return this.fetch(url, { ...request, headers });
+  }
+
+  async request(path, { body, headers = {}, skipAuthRefresh = false, ...init } = {}) {
     const requestHeaders = { ...this.headers, ...headers };
     const request = { ...init, headers: requestHeaders };
     if (body !== undefined) {
@@ -60,7 +139,7 @@ export class HarnnessClient {
       }
     }
 
-    const response = await this.fetch(joinUrl(this.baseUrl, path), request);
+    const response = await this.send(path, request, skipAuthRefresh);
     if (!response.ok) throw await ApiError.fromResponse(response);
     if (response.status === 204) return undefined;
     const contentType = response.headers.get("content-type") || "";
@@ -69,7 +148,7 @@ export class HarnnessClient {
       : response.text();
   }
 
-  async *stream(path, { params, body, headers = {}, ...init } = {}) {
+  async *stream(path, { params, body, headers = {}, eventName, ...init } = {}) {
     const requestHeaders = {
       ...this.headers,
       Accept: "text/event-stream",
@@ -88,10 +167,7 @@ export class HarnnessClient {
       }
     }
 
-    const response = await this.fetch(
-      joinUrl(this.baseUrl, withQuery(path, params)),
-      request
-    );
+    const response = await this.send(withQuery(path, params), request);
     if (!response.ok) throw await ApiError.fromResponse(response);
     if (!response.body) return;
 
@@ -107,6 +183,7 @@ export class HarnnessClient {
         buffer = events.pop() || "";
 
         for (const event of events) {
+          if (eventName && (event.match(/^event: *(.*)$/m)?.[1] || "message") !== eventName) continue;
           const data = event
             .split(/\r?\n/)
             .filter(line => line.startsWith("data:"))
@@ -141,6 +218,17 @@ export class HarnnessClient {
   }
 
   subscribe(path, { onMessage, onError, eventName = "message", eventSourceImpl = globalThis.EventSource } = {}) {
+    if (this.getAccessToken()) {
+      const controller = new AbortController();
+      const { signal } = controller;
+      const listen = async () => {
+        for await (const data of this.stream(path, { eventName, signal })) {
+          if (!signal.aborted) onMessage?.(data);
+        }
+      };
+      listen().catch(error => { if (!signal.aborted) onError?.(error); });
+      return () => controller.abort();
+    }
     if (!eventSourceImpl) throw new Error("EventSource is required for SSE subscriptions");
     const source = new eventSourceImpl(joinUrl(this.baseUrl, path));
     source.addEventListener(eventName, event => onMessage?.(parseEventData(event.data), event));

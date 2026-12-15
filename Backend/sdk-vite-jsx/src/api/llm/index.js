@@ -1,7 +1,8 @@
 import { LlmResponseDto } from "./LlmResponseDto.js";
+import { LlmModelDto } from "./LlmModelDto.js";
 
 export const createLlmController = client => ({
-  listModels: params => client.get("/llm/listModels", params),
+  listModels: async params => (await client.get("/llm/listModels", params)).map(model => new LlmModelDto(model)),
   call: params => mapStream(client.stream("/llm/call", { params })),
   userCall: params => mapStream(client.stream("/llm/userCall", {
     params: { user: client.email, ...params }

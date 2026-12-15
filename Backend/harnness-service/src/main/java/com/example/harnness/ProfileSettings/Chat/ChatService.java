@@ -4,8 +4,8 @@ import java.util.List;
 import java.util.Collections;
 import java.util.stream.Collectors;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,11 +15,15 @@ import org.springframework.web.server.ResponseStatusException;
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
 import com.example.harnness.ProfileSettings.Chat.Call.Call;
+import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Consumed;
+import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Token.Token;
+import java.math.BigDecimal;
 import com.example.harnness.ProfileSettings.Chat.Call.CallRepo;
 import com.example.harnness.ProfileSettings.Chat.Question.Question;
 import com.example.harnness.ProfileSettings.Chat.Response.Response;
 import com.example.harnness.User.User;
 import com.example.harnness.User.UserRepo;
+import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,9 +38,10 @@ public class ChatService {
     private final ChatPool chatPool;
     private final ObjectMapper objectMapper;
     private final ChatMapper chatMapper;
+    private final UsageRepo usageRepo;
 
     @Transactional
-    public void addRound(
+    public Long addRound(
             Long userId,
             Long profileSettingsId,
             String chatId,
@@ -48,14 +53,28 @@ public class ChatService {
         try {
             question.setAttachmentMetadata(objectMapper.writeValueAsString(
                     dto.getAttachments() == null ? Collections.emptyList() : dto.getAttachments()));
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalArgumentException("Could not serialize attachment metadata", exception);
         }
 
         Response response = null;
-        if (dto.getResponseContent() != null && !dto.getResponseContent().isBlank()) {
+        if ((dto.getResponseContent() != null && !dto.getResponseContent().isBlank())
+                || (dto.getMedia() != null && !dto.getMedia().isEmpty())
+                || dto.getMcpApp() != null) {
             response = new Response();
-            response.setContent(dto.getResponseContent());
+            response.setContent(dto.getResponseContent() == null ? "" : dto.getResponseContent());
+            Consumed consumed = new Consumed();
+            consumed.setTotalCost(BigDecimal.ZERO);
+            if (dto.getInputTokens() > 0) consumed.getTokens().add(token("input", dto.getInputTokens(), true));
+            if (dto.getOutputTokens() > 0) consumed.getTokens().add(token("output", dto.getOutputTokens(), false));
+            response.setConsumed(consumed);
+            try {
+                response.setMediaMetadata(objectMapper.writeValueAsString(
+                        dto.getMedia() == null ? Collections.emptyList() : dto.getMedia()));
+                response.setMcpAppMetadata(objectMapper.writeValueAsString(dto.getMcpApp()));
+            } catch (JacksonException exception) {
+                throw new IllegalArgumentException("Could not serialize response media", exception);
+            }
         }
 
         Call call = new Call();
@@ -65,6 +84,36 @@ public class ChatService {
         call.setHasResponse(response != null);
         callRepo.save(call);
         chat.getCalls().add(call);
+        if (response != null && (dto.getInputTokens() > 0 || dto.getOutputTokens() > 0)) {
+            Usage usage = usageRepo.findByChat_Id(chat.getId()).orElseGet(() -> {
+                Usage created = new Usage();
+                created.setChat(chat);
+                return created;
+            });
+            addUsage(usage, dto.getModel(), "input", dto.getInputTokens());
+            addUsage(usage, dto.getModel(), "output", dto.getOutputTokens());
+            usageRepo.save(usage);
+        }
+        return response == null ? null : response.getId();
+    }
+
+    private void addUsage(Usage usage, String model, String tokenType, int tokens) {
+        if (tokens <= 0) return;
+        UsageData data = new UsageData();
+        data.setUsage(usage);
+        data.setModel(model == null ? "unknown" : model);
+        data.setTokenType(tokenType);
+        data.setTokens(tokens);
+        usage.getData().add(data);
+    }
+
+    private Token token(String model, int amount, boolean input) {
+        Token token = new Token();
+        token.setModel(model);
+        token.setInput(input);
+        token.setMeasureUnit("tokens");
+        token.setAmount(BigDecimal.valueOf(amount));
+        return token;
     }
 
     @Transactional(readOnly = true)
@@ -77,9 +126,26 @@ public class ChatService {
 
         try {
             return objectMapper.writeValueAsString(history);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Could not serialize chat history", exception);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<LlmMediaDto> getMediaContext(Long userId, Long profileSettingsId, String chatId) {
+        Chat chat = findByExternalId(userId, profileSettingsId, chatId);
+        return callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId()).stream()
+                .flatMap(call -> {
+                    List<LlmMediaDto> media = parseMedia(call.getResponse() == null
+                            ? null : call.getResponse().getMediaMetadata());
+                    parseAttachments(call.getQuestion().getAttachmentMetadata()).stream()
+                            .filter(attachment -> attachment.getPath() != null && !attachment.getPath().isBlank())
+                            .map(attachment -> new LlmMediaDto(
+                                    contentType(attachment.getReference()), null, attachment.getPath(), attachment.getReference()))
+                            .forEach(media::add);
+                    return media.stream();
+                })
+                .toList();
     }
 
     @Transactional
@@ -145,7 +211,9 @@ public class ChatService {
 
     @Transactional
     public void delete(Long userId, Long profileSettingsId, Long id) {
-        chatRepo.delete(findById(userId, profileSettingsId, id));
+        Chat chat = findById(userId, profileSettingsId, id);
+        usageRepo.findByChat_Id(chat.getId()).ifPresent(usageRepo::delete);
+        chatRepo.delete(chat);
     }
 
     private ProfileSettings findProfileSettings(Long userId, Long profileSettingsId) {
@@ -156,7 +224,7 @@ public class ChatService {
                         "Profile settings not found: " + profileSettingsId));
     }
 
-    private Chat findByExternalId(Long userId, Long profileSettingsId, String chatId) {
+    public Chat findByExternalId(Long userId, Long profileSettingsId, String chatId) {
         int separator = chatId == null ? -1 : chatId.lastIndexOf('-');
         String databaseId = separator < 0 ? chatId : chatId.substring(separator + 1);
         try {
@@ -164,6 +232,39 @@ public class ChatService {
         } catch (NumberFormatException exception) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found: " + chatId);
         }
+    }
+
+    private List<AttachmentDto> parseAttachments(String metadata) {
+        if (metadata == null || metadata.isBlank()) return List.of();
+        try {
+            return objectMapper.readValue(metadata, objectMapper.getTypeFactory()
+                    .constructCollectionType(List.class, AttachmentDto.class));
+        } catch (Exception exception) {
+            return List.of();
+        }
+    }
+
+    private List<LlmMediaDto> parseMedia(String metadata) {
+        if (metadata == null || metadata.isBlank()) return new java.util.ArrayList<>();
+        try {
+            return new java.util.ArrayList<>(objectMapper.readValue(metadata, objectMapper.getTypeFactory()
+                    .constructCollectionType(List.class, LlmMediaDto.class)));
+        } catch (Exception exception) {
+            return new java.util.ArrayList<>();
+        }
+    }
+
+    private String contentType(String name) {
+        if (name == null) return "application/octet-stream";
+        String lower = name.toLowerCase(java.util.Locale.ROOT);
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".gif")) return "image/gif";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".mp4")) return "video/mp4";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".wav")) return "audio/wav";
+        return "application/octet-stream";
     }
 
     private ResponseStatusException notFound(Long id) {

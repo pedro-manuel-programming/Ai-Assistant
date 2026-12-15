@@ -9,5 +9,6 @@ export const createChatController = client => ({
   update: async (userId, profileSettingsId, id, chat) => new ChatDto(await client.put(`/users/${userId}/profile-settings/${profileSettingsId}/chats/${id}`, chat)),
   delete: (userId, profileSettingsId, id) => client.delete(`/users/${userId}/profile-settings/${profileSettingsId}/chats/${id}`),
   addRound: (userId, profileSettingsId, chatId, round) => client.post(`/users/${userId}/profile-settings/${profileSettingsId}/chats/${chatId}/rounds`, round),
+  usage: (userId, profileSettingsId, chatId) => client.get(`/users/${userId}/profile-settings/${profileSettingsId}/chats/${chatId}/usage`),
   getHistory: async (userId, profileSettingsId, chatId) => (await client.get(`/users/${userId}/profile-settings/${profileSettingsId}/chats/${chatId}/history`)).map(history => new ChatHistoryDto(history))
 });

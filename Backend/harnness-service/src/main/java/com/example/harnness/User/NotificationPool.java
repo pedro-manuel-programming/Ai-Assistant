@@ -24,7 +24,7 @@ public class NotificationPool {
     public void solveNotification(Long userId, Long notificationId, String solution) {
         PendingNotification notification = notifications.get(notificationId);
         if (notification == null || !userId.equals(notification.userId())) {
-            throw new IllegalArgumentException("Notification not found: " + notificationId);
+            return;
         }
         notification.setSolution(solution);
     }
