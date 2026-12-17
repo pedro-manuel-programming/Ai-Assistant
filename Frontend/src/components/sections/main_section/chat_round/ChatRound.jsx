@@ -20,12 +20,13 @@ export default function ChatRound({ round, api }) {
         <div className="grid gap-3">
           {round.response.content && <MarkdownAnswer api={api} content={round.response.content} />}
           <AssistantMedia api={api} media={round.response.media} />
-          <AssistantApp
-            app={round.response.mcp_app}
-            api={api}
-            persisted
-            storedResponseId={round.response.responseId}
-          />
+          {(round.response.mcp_apps || round.response.mcpApps || (round.response.mcp_app ? [round.response.mcp_app] : [])).map((app, index) => (
+            <AssistantApp
+              key={`${app.toolName || "app"}-${index}`}
+              app={app}
+              api={api}
+            />
+          ))}
         </div>
       )}
     </div>

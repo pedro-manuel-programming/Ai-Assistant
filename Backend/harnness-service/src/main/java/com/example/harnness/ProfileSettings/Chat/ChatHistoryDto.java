@@ -29,7 +29,25 @@ public class ChatHistoryDto {
                         : new ContentDto(call.getResponse().getContent(), List.of(),
                                 call.getResponse().getId(),
                                 parseMedia(call.getResponse().getMediaMetadata()),
-                                parseApp(call.getResponse().getMcpAppMetadata()), 0, outputTokens(call)));
+                                parseApps(call.getResponse().getMcpAppMetadata()), 0, outputTokens(call)));
+    }
+
+    /** Keeps the model context textual; MCP App HTML is UI state, not conversation history. */
+    public static ChatHistoryDto forModelContext(Call call) {
+        List<McpAppDto> apps = call.getResponse() == null
+                ? List.of() : parseApps(call.getResponse().getMcpAppMetadata()).stream()
+                        .map(ChatHistoryDto::referenceApp)
+                        .toList();
+        return new ChatHistoryDto(
+                new ContentDto(call.getQuestion().getContent(), List.of()),
+                call.getResponse() == null
+                        ? null
+                        : new ContentDto(call.getResponse().getContent(), List.of(), null, List.of(), apps, 0, 0));
+    }
+
+    private static McpAppDto referenceApp(McpAppDto app) {
+        return new McpAppDto(app.user(), app.labId(), app.mcpName(), app.toolName(),
+                app.resourceUri(), app.mimeType(), null, app.toolInput(), app.toolResult(), app.metadata());
     }
 
     @Getter
@@ -42,6 +60,8 @@ public class ChatHistoryDto {
         private int outputTokens;
         @com.fasterxml.jackson.annotation.JsonProperty("mcp_app")
         private McpAppDto mcpApp;
+        @com.fasterxml.jackson.annotation.JsonProperty("mcp_apps")
+        private List<McpAppDto> mcpApps;
 
         public ContentDto(String content, List<AttachmentDto> attachments) {
             this(content, attachments, List.of());
@@ -60,14 +80,15 @@ public class ChatHistoryDto {
                 List<AttachmentDto> attachments,
                 Long responseId,
                 List<LlmMediaDto> media,
-                McpAppDto mcpApp,
+                List<McpAppDto> mcpApps,
                 int inputTokens,
                 int outputTokens) {
             this.content = content;
             this.attachments = attachments;
             this.responseId = responseId;
             this.media = media;
-            this.mcpApp = mcpApp;
+            this.mcpApps = mcpApps == null ? List.of() : mcpApps;
+            this.mcpApp = this.mcpApps.isEmpty() ? null : this.mcpApps.get(0);
             this.inputTokens = inputTokens;
             this.outputTokens = outputTokens;
         }
@@ -109,12 +130,17 @@ public class ChatHistoryDto {
         }
     }
 
-    private static McpAppDto parseApp(String metadata) {
-        if (metadata == null || metadata.isBlank()) return null;
+    private static List<McpAppDto> parseApps(String metadata) {
+        if (metadata == null || metadata.isBlank()) return List.of();
         try {
-            return new ObjectMapper().readValue(metadata, McpAppDto.class);
+            return new ObjectMapper().readValue(metadata,
+                    new TypeReference<List<McpAppDto>>() {});
         } catch (Exception exception) {
-            return null;
+            try {
+                return List.of(new ObjectMapper().readValue(metadata, McpAppDto.class));
+            } catch (Exception ignored) {
+                return List.of();
+            }
         }
     }
 }

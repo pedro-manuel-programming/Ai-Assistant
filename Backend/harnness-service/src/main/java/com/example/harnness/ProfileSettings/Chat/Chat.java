@@ -48,6 +48,18 @@ public class Chat {
     @Column(nullable = false)
     private boolean pinned = false;
 
+    @Column(name = "context_decision_pruning")
+    private Boolean contextDecisionPruning;
+
+    @Column(name = "tool_decision_pruning")
+    private Boolean toolDecisionPruning;
+
+    @Column(name = "context_decision_model", length = 255)
+    private String contextDecisionModel;
+
+    @Column(name = "tool_decision_model", length = 255)
+    private String toolDecisionModel;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdDate;

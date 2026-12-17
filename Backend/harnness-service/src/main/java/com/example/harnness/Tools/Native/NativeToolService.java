@@ -17,6 +17,8 @@ public class NativeToolService {
 
     private static final String IMAGE_TOOL = "native_generate_image";
     private static final String IMAGE_MODELS_TOOL = "native_list_image_models";
+    private static final String MATH_TOOL = "native_render_math";
+    private static final String MCP_APP_TOOL = "native_read_mcp_app";
 
     private final NativeToolRepo nativeToolRepo;
 
@@ -26,7 +28,11 @@ public class NativeToolService {
                 .orElseGet(() -> createImageTool(profile));
         NativeTool modelsTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), IMAGE_MODELS_TOOL)
                 .orElseGet(() -> createModelsTool(profile));
-        return List.of(toDto(imageTool), toDto(modelsTool));
+        NativeTool mathTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), MATH_TOOL)
+                .orElseGet(() -> createMathTool(profile));
+        NativeTool appTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), MCP_APP_TOOL)
+                .orElseGet(() -> createMcpAppTool(profile));
+        return List.of(toDto(imageTool), toDto(modelsTool), toDto(mathTool), toDto(appTool));
     }
 
     @Transactional(readOnly = true)
@@ -81,6 +87,24 @@ public class NativeToolService {
         tool.setName(IMAGE_MODELS_TOOL);
         tool.setDescription("List image generation models available from the image provider.");
         tool.setProfileSettings(profile);
+        return nativeToolRepo.save(tool);
+    }
+
+    private NativeTool createMathTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(MATH_TOOL);
+        tool.setDescription("Render LaTeX mathematics in an interactive UI app.");
+        tool.setProfileSettings(profile);
+        tool.getParameters().add(parameter(tool, "latex"));
+        return nativeToolRepo.save(tool);
+    }
+
+    private NativeTool createMcpAppTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(MCP_APP_TOOL);
+        tool.setDescription("Read MCP App metadata stored in the current lab when needed.");
+        tool.setProfileSettings(profile);
+        tool.getParameters().add(parameter(tool, "fileName"));
         return nativeToolRepo.save(tool);
     }
 

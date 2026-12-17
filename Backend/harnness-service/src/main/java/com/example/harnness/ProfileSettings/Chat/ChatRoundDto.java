@@ -32,4 +32,7 @@ public class ChatRoundDto {
 
     @com.fasterxml.jackson.annotation.JsonProperty("mcp_app")
     private McpAppDto mcpApp;
+
+    @com.fasterxml.jackson.annotation.JsonProperty("mcp_apps")
+    private List<McpAppDto> mcpApps = List.of();
 }

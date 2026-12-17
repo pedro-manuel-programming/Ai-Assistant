@@ -7,7 +7,7 @@ import ConversationView from "../conversation_view/ConversationView.jsx";
 export default function MainSection({ api, userData, localData }) {
   const [response, setResponse] = useState("");
   const [responseMedia, setResponseMedia] = useState([]);
-  const [responseApp, setResponseApp] = useState(null);
+  const [responseApps, setResponseApps] = useState([]);
   const [responseInputTokens, setResponseInputTokens] = useState(0);
   const [responseOutputTokens, setResponseOutputTokens] = useState(0);
   const [sending, setSending] = useState(false);
@@ -112,14 +112,14 @@ export default function MainSection({ api, userData, localData }) {
     setError("");
     setResponse("");
     setResponseMedia([]);
-    setResponseApp(null);
+    setResponseApps([]);
     setResponseInputTokens(0);
     setResponseOutputTokens(0);
     let responseText = "";
     let inputTokens = 0;
     let outputTokens = 0;
       let generatedMedia = [];
-      let generatedApp = null;
+      let generatedApps = [];
     try {
       let chat = localData.currentChat;
       let nameGeneration = Promise.resolve(null);
@@ -148,6 +148,8 @@ export default function MainSection({ api, userData, localData }) {
         profile: lab.name,
         chatId: chat.id,
         filters: ["full-chat"],
+        pruneContext: chat.contextDecisionPruning === true,
+        pruneTools: chat.toolDecisionPruning === true,
       };
       let attachments = [];
       if (files.length > 0) {
@@ -188,9 +190,10 @@ export default function MainSection({ api, userData, localData }) {
           ];
           setResponseMedia(generatedMedia);
         }
-        if (chunk?.mcp_app) {
-          generatedApp = chunk.mcp_app;
-          setResponseApp(generatedApp);
+        const apps = chunk?.mcp_apps || chunk?.mcpApps || [];
+        if (apps.length || chunk?.mcp_app) {
+          generatedApps = [...generatedApps, ...(apps.length ? apps : [chunk.mcp_app])];
+          setResponseApps(generatedApps);
         }
         if (chunk?.input_tokens) {
           inputTokens = chunk.input_tokens;
@@ -223,13 +226,13 @@ export default function MainSection({ api, userData, localData }) {
         outputTokens,
         attachments,
         media: generatedMedia,
-        mcp_app: generatedApp,
+        mcp_apps: generatedApps,
       });
       void renamePromise;
-      localData.updateLastChatHistoryResponse(responseText, generatedMedia, generatedApp, responseId, inputTokens, outputTokens);
+      localData.updateLastChatHistoryResponse(responseText, generatedMedia, generatedApps, responseId, inputTokens, outputTokens);
       setResponse("");
       setResponseMedia([]);
-      setResponseApp(null);
+      setResponseApps([]);
     } catch (cause) {
       setError(cause.message);
     } finally {
@@ -244,7 +247,7 @@ export default function MainSection({ api, userData, localData }) {
         history={history}
         response={response}
         responseMedia={responseMedia}
-        responseApp={responseApp}
+        responseApps={responseApps}
         responseInputTokens={responseInputTokens}
         responseOutputTokens={responseOutputTokens}
         sending={sending}
@@ -265,6 +268,22 @@ export default function MainSection({ api, userData, localData }) {
       />
     </section>
   );
+}
+
+function mergeMcpApps(current, next) {
+  if (!current) return next;
+  if (!next) return current;
+  const body = (html) => {
+    if (!html) return "";
+    const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+    return match ? match[1] : html;
+  };
+  return {
+    ...next,
+    content: `<!doctype html><html><body>${body(current.content)}<div class="mcp-app-formula"></div>${body(next.content)}</body></html>`,
+    toolInput: [current.toolInput, next.toolInput].filter(Boolean).join("\n"),
+    toolResult: [current.toolResult, next.toolResult].filter(Boolean).join("\n"),
+  };
 }
 
 // Uploads selected files before the related chat round is persisted.

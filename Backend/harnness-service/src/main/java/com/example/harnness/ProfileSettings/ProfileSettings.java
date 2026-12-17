@@ -69,6 +69,26 @@ public class ProfileSettings {
     @JsonAlias("chatNameNominator")
     private String chatNameNominator;
 
+    @Column(name = "default_context_decision_pruning")
+    @JsonProperty("default_context_decision_pruning")
+    @JsonAlias("defaultContextDecisionPruning")
+    private Boolean defaultContextDecisionPruning = false;
+
+    @Column(name = "default_tool_decision_pruning")
+    @JsonProperty("default_tool_decision_pruning")
+    @JsonAlias("defaultToolDecisionPruning")
+    private Boolean defaultToolDecisionPruning = false;
+
+    @Column(name = "default_context_decision_model", length = 255)
+    @JsonProperty("default_context_decision_model")
+    @JsonAlias("defaultContextDecisionModel")
+    private String defaultContextDecisionModel = "typesafe/jev-1.14";
+
+    @Column(name = "default_tool_decision_model", length = 255)
+    @JsonProperty("default_tool_decision_model")
+    @JsonAlias("defaultToolDecisionModel")
+    private String defaultToolDecisionModel = "typesafe/jev-1.14";
+
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

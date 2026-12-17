@@ -75,30 +75,12 @@ public class Guardrails {
 
         @Override
         public String call(String input) {
-            authorize();
             return delegate.call(input);
         }
 
         @Override
         public String call(String input, ToolContext context) {
-            authorize();
             return delegate.call(input, context);
-        }
-
-        private void authorize() {
-            if (getToolDefinition().name().startsWith("native_")) return;
-            McpToolNameParser.Parts parts = McpToolNameParser.split(getToolDefinition().name());
-            Long mcpId = mcpService.findByName(
-                    userId,
-                    profileId,
-                    parts.mcpName()).getId();
-            McpTool tool = mcpToolService.findByName(mcpId, parts.toolName());
-            switch (tool.getPermission()) {
-                case ASK -> askForToolPermission(userId, parts.toolName());
-                case ALLOW_ALWAYS -> { }
-                case DECISION_MODEL -> throw new IllegalStateException("Decision-model permission is not implemented: " + parts.toolName());
-                case DENY -> throw new IllegalStateException("Tool execution denied: " + parts.mcpName() + " " + parts.toolName());
-            }
         }
     }
 

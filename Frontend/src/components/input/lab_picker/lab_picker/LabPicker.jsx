@@ -71,10 +71,9 @@ export default function LabPicker({ api, userData, localData, onSelect }) {
   const selectedLab = labs.find((lab) => String(lab.id) === selectedLabId);
 
   const saveLabSettings = (updatedLab) => {
-    const lab = userData.replaceLab(updatedLab);
+    const lab = userData.updateLabSettings(updatedLab);
     setLabs(userData.getLabs());
-    localData.setCurrentUserLab(lab);
-    onSelect?.(lab);
+    if (localData.currentUserLab?.id === lab.id) localData.setCurrentUserLab(lab);
   };
 
   return (
@@ -140,6 +139,7 @@ export default function LabPicker({ api, userData, localData, onSelect }) {
                     aria-label={`Settings for ${lab.name}`}
                     onClick={(event) => {
                       event.stopPropagation();
+                      setMenuOpen(false);
                       setSettingsLab(lab);
                     }}
                     className="lab-picker-option-settings"

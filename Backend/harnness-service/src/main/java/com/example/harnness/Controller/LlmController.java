@@ -58,8 +58,10 @@ public class LlmController {
             @RequestParam String userPrompt,
             @RequestParam(required = false) LlmOptions options,
             @RequestParam(required = false) String profile,
-            @RequestParam(required = false) Long chatId,
-            @RequestParam(required = false) Set<String> filters
+             @RequestParam(required = false) Long chatId,
+             @RequestParam(required = false) Set<String> filters,
+             @RequestParam(required = false) Boolean pruneContext,
+             @RequestParam(required = false) Boolean pruneTools
         ) {
         // Stream a user-scoped response with profile, chat, and tool-filter context.
         return llmService.userCall(
@@ -71,7 +73,7 @@ public class LlmController {
                 options,
                 profile,
                 chatId,
-                filters);
+                 filters, List.of(), pruneContext, pruneTools);
     }
 
     @PostMapping(value = "/userCall", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -85,13 +87,15 @@ public class LlmController {
             @RequestParam String userPrompt,
             @RequestParam(required = false) LlmOptions options,
             @RequestParam(required = false) String profile,
-            @RequestParam(required = false) Long chatId,
-            @RequestParam(required = false) Set<String> filters,
-            @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+             @RequestParam(required = false) Long chatId,
+             @RequestParam(required = false) Set<String> filters,
+             @RequestParam(required = false) Boolean pruneContext,
+             @RequestParam(required = false) Boolean pruneTools,
+             @RequestPart(value = "files", required = false) List<MultipartFile> files) {
         // Stream a user-scoped response while forwarding uploaded files for document-capable models.
         return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
-                options, profile, chatId, filters,
-                files == null ? List.of() : files);
+                 options, profile, chatId, filters,
+                 files == null ? List.of() : files, pruneContext, pruneTools);
     }
 
     private String authenticatedEmail(Authentication authentication) {

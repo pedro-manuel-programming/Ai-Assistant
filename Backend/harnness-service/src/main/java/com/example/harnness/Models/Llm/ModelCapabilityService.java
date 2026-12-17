@@ -52,6 +52,18 @@ public class ModelCapabilityService {
         }
     }
 
+    public boolean supportsTools(String path, String model) {
+        try {
+            String[] parts = path == null ? new String[0] : path.split("/", 2);
+            if (parts.length != 2) return false;
+            List<String> parameters = loadModel(parts[0], parts[1], model).getSupportedParameters();
+            return parameters != null && parameters.stream().anyMatch(parameter ->
+                    "tools".equalsIgnoreCase(parameter) || "tool_choice".equalsIgnoreCase(parameter));
+        } catch (RuntimeException exception) {
+            return false;
+        }
+    }
+
     public void applyOutputDefaults(String path, String model, com.example.harnness.Models.Llm.Contracts.LlmOptions options) {
         if (options == null || options.getOutputModalities() != null) return;
         String[] parts = path == null ? new String[0] : path.split("/", 2);

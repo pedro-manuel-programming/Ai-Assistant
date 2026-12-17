@@ -9,6 +9,7 @@ import { createCallController } from "./api/call/index.js";
 import { createLlmController } from "./api/llm/index.js";
 import { createFileController } from "./api/files/index.js";
 import { createNativeToolsController } from "./api/native-tools/index.js";
+import { createDecisionsController } from "./api/decisions/index.js";
 
 export const createHarnnessClient = options => {
   const client = new HarnnessClient(options);
@@ -32,6 +33,7 @@ export const createHarnnessClient = options => {
     llm: createLlmController(client),
     files: createFileController(client),
     nativeTools: createNativeToolsController(client)
+    ,decisions: createDecisionsController(client)
   };
 };
 

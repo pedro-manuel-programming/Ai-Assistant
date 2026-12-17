@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   LuEllipsis,
   LuPencil,
@@ -6,30 +7,52 @@ import {
   LuPinOff,
   LuTrash2,
   LuChartNoAxesColumn,
+  LuSlidersHorizontal,
 } from "react-icons/lu";
 import UsageChart from "./UsageChart.jsx";
+import UsageSummary from "./UsageSummary.jsx";
+import SettingsNavigation from "../../popups/settings_popup/settings/settings_navigation/SettingsNavigation.jsx";
 
 export default function ChatList({ api, userData, localData }) {
+  const listRef = useRef(null);
+  const menuRef = useRef(null);
   const [currentLab, setCurrentLab] = useState(localData.currentUserLab);
   const [currentChat, setCurrentChat] = useState(localData.currentChat);
   const [visibleCount, setVisibleCount] = useState(5);
   const [menuChatId, setMenuChatId] = useState(null);
+  const [menuPosition, setMenuPosition] = useState(null);
   const [renameChatId, setRenameChatId] = useState(null);
   const [renameValue, setRenameValue] = useState("");
   const [deleteChatTarget, setDeleteChatTarget] = useState(null);
   const [usageChat, setUsageChat] = useState(null);
   const [usageData, setUsageData] = useState([]);
   const [usageLoading, setUsageLoading] = useState(false);
+  const [usageTab, setUsageTab] = useState("general");
+  const [pruningChat, setPruningChat] = useState(null);
+  const [pruningContext, setPruningContext] = useState(false);
+  const [pruningTools, setPruningTools] = useState(false);
+
+  useEffect(() => {
+    if (menuChatId === null) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (listRef.current?.contains(event.target) || menuRef.current?.contains(event.target)) return;
+      setMenuChatId(null);
+      setMenuPosition(null);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [menuChatId]);
 
   useEffect(
     () =>
       localData.subscribe((data) => {
         setCurrentLab(data.currentUserLab);
         setCurrentChat(data.currentChat);
-        setVisibleCount(5);
       }),
     [localData],
   );
+
+  useEffect(() => setVisibleCount(5), [currentLab?.id]);
 
   const chats = [...(currentLab?.chats || [])].sort((left, right) => {
     const leftDate = left.createdDate ? Date.parse(left.createdDate) : 0;
@@ -56,23 +79,42 @@ export default function ChatList({ api, userData, localData }) {
       chat.id,
       { ...chat, ...changes },
     );
-    saveChats(
-      (currentLab.chats || []).map((candidate) =>
-        candidate.id === chat.id ? updatedChat : candidate,
-      ),
+    const mergedChat = { ...chat, ...updatedChat, ...changes };
+    const localChats = (currentLab.chats || []).map((candidate) =>
+      candidate.id === chat.id ? mergedChat : candidate,
     );
-    if (currentChat?.id === chat.id) localData.changeCurrentChat(updatedChat);
+    saveChats(localChats);
+    try {
+      const refreshedChats = await api.chats.findAll(localData.currentUserId, currentLab.id);
+      if (Array.isArray(refreshedChats) && refreshedChats.length > 0) saveChats(refreshedChats);
+    } catch {
+      // Keep the successful optimistic update when a background refresh fails.
+    }
+    if (currentChat?.id === chat.id) localData.changeCurrentChat(mergedChat);
     setMenuChatId(null);
   };
 
   const deleteChat = (chat) => {
     setMenuChatId(null);
+    setMenuPosition(null);
     setDeleteChatTarget(chat);
+  };
+
+  const toggleMenu = (event, chatId) => {
+    if (menuChatId === chatId) {
+      setMenuChatId(null);
+      setMenuPosition(null);
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuChatId(chatId);
+    setMenuPosition({ left: rect.right + 4, top: rect.top });
   };
 
   const openUsage = async (chat) => {
     setMenuChatId(null);
     setUsageChat(chat);
+    setUsageTab("general");
     setUsageLoading(true);
     try {
       setUsageData(await api.chats.usage(localData.currentUserId, currentLab.id, chat.id));
@@ -122,13 +164,17 @@ export default function ChatList({ api, userData, localData }) {
       <button
         type="button"
         aria-label={`Options for ${chat.name}`}
-        onClick={() => setMenuChatId((id) => (id === chat.id ? null : chat.id))}
+        onClick={(event) => toggleMenu(event, chat.id)}
         className="mr-1 grid h-8 w-8 shrink-0 self-center place-items-center rounded-lg opacity-0 transition-opacity hover:bg-[var(--color-surface-hover)] group-hover:opacity-100"
       >
         <LuEllipsis className="h-4 w-4" aria-hidden="true" />
       </button>
-      {menuChatId === chat.id && (
-        <div className="absolute bottom-full right-1 z-50 mb-1 grid w-40 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2 shadow-xl">
+      {menuChatId === chat.id && createPortal(
+        <div
+          ref={menuRef}
+          className="fixed z-[100] grid w-40 gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-2 shadow-xl"
+          style={menuPosition}
+        >
           {renameChatId === chat.id ? (
             <form onSubmit={submitRename} className="grid gap-2">
               <input
@@ -182,15 +228,30 @@ export default function ChatList({ api, userData, localData }) {
                 <LuChartNoAxesColumn className="h-3.5 w-3.5" />
                 Usage
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPruningChat(chat);
+                  setPruningContext(chat.contextDecisionPruning === true);
+                  setPruningTools(chat.toolDecisionPruning === true);
+                  setMenuChatId(null);
+                  setMenuPosition(null);
+                }}
+                className="flex items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                <LuSlidersHorizontal className="h-3.5 w-3.5" />
+                Chat settings
+              </button>
             </>
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
 
   return (
-    <section className="chat-list grid gap-2 pl-2 pr-0">
+    <section ref={listRef} className="chat-list grid gap-2 pl-2 pr-0">
       {!currentLab && <p className="empty-state">Select a lab first.</p>}
       {currentLab && pinnedChats.length > 0 && (
         <>
@@ -271,7 +332,7 @@ export default function ChatList({ api, userData, localData }) {
       )}
       {usageChat && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onMouseDown={(event) => event.target === event.currentTarget && setUsageChat(null)}>
-          <div className="wave-popup grid w-full max-w-4xl gap-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
+          <div className="wave-popup grid h-[min(620px,calc(100vh-2rem))] w-full max-w-4xl grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-visible rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-2xl" onMouseDown={(event) => event.stopPropagation()}>
             <div className="flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-[var(--color-text)]">Usage</h2>
@@ -280,13 +341,59 @@ export default function ChatList({ api, userData, localData }) {
               <button type="button" onClick={() => setUsageChat(null)} className="text-xl text-[var(--color-text-muted)]">×</button>
             </div>
             {usageLoading ? <p className="empty-state">Loading usage...</p> : usageData.length === 0 ? <p className="empty-state">No usage data recorded yet.</p> : (
-              <>
-                <UsageChart data={usageData} />
+              <div className="grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] gap-4 overflow-visible pt-4">
+                <div className="flex h-9 border-b border-[var(--color-border)]">
+                  <button type="button" onClick={() => setUsageTab("general")} className={`h-9 border-b-2 px-3 text-xs font-medium ${usageTab === "general" ? "border-[var(--color-accent)] text-[var(--color-text)]" : "border-transparent text-[var(--color-text-muted)]"}`}>General usage</button>
+                  <button type="button" onClick={() => setUsageTab("calls")} className={`h-9 border-b-2 px-3 text-xs font-medium ${usageTab === "calls" ? "border-[var(--color-accent)] text-[var(--color-text)]" : "border-transparent text-[var(--color-text-muted)]"}`}>Call usage</button>
+                </div>
+                {usageTab === "calls" ? <UsageChart data={usageData} /> : <UsageSummary data={usageData} />}
                 <p className="text-center text-xs text-[var(--color-text-muted)]">
                   These are the total input and output tokens. Tool usage is not included.
                 </p>
-              </>
+              </div>
             )}
+          </div>
+        </div>
+      )}
+      {pruningChat && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--color-overlay)] p-4"
+          onMouseDown={(event) => event.target === event.currentTarget && setPruningChat(null)}
+        >
+          <div
+            className="wave-popup relative grid h-[min(620px,calc(100vh-2rem))] w-full max-w-5xl overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-2xl md:grid-cols-[250px_minmax(0,1fr)]"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="absolute right-5 top-5 z-10">
+              <button type="button" onClick={() => setPruningChat(null)} aria-label="Close chat settings" className="grid h-8 w-8 place-items-center rounded-lg text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]">×</button>
+            </header>
+            <SettingsNavigation
+              title="Chat settings"
+              subtitle={pruningChat.name}
+              activePath="pruning"
+              items={[{ value: "pruning", label: "Pruning", description: "Context and tools", Icon: LuSlidersHorizontal }]}
+            >
+              <div className="grid gap-5">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">Chat settings</p>
+                  <h2 className="mt-1 text-2xl font-semibold text-[var(--color-text)]">Pruning</h2>
+                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">Choose which decision-based optimizations this chat uses.</p>
+                </div>
+                <div className="grid gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4">
+                  <label className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                    <input type="checkbox" checked={pruningContext} onChange={(event) => setPruningContext(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                    <span><span className="block font-medium">Prune conversation context</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Keep only relevant history blocks.</span></span>
+                  </label>
+                  <label className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                    <input type="checkbox" checked={pruningTools} onChange={(event) => setPruningTools(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                    <span><span className="block font-medium">Prune available tools</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Provide only tools relevant to the question.</span></span>
+                  </label>
+                </div>
+                <div className="flex justify-end">
+                  <button type="button" onClick={async () => { await updateChat(pruningChat, { contextDecisionPruning: pruningContext, toolDecisionPruning: pruningTools }); setPruningChat(null); }} className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm text-[var(--color-on-accent)]">Save changes</button>
+                </div>
+              </div>
+            </SettingsNavigation>
           </div>
         </div>
       )}

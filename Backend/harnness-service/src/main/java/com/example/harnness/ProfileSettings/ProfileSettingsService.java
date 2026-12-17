@@ -67,6 +67,18 @@ public class ProfileSettingsService {
         existing.setDocumentsUrlUploader(input.getDocumentsUrlUploader());
         existing.setDocumentsUrlDownloader(input.getDocumentsUrlDownloader());
         existing.setChatNameNominator(input.getChatNameNominator());
+        if (input.getDefaultContextDecisionPruning() != null) {
+            existing.setDefaultContextDecisionPruning(input.getDefaultContextDecisionPruning());
+        }
+        if (input.getDefaultToolDecisionPruning() != null) {
+            existing.setDefaultToolDecisionPruning(input.getDefaultToolDecisionPruning());
+        }
+        if (input.getDefaultContextDecisionModel() != null) {
+            existing.setDefaultContextDecisionModel(input.getDefaultContextDecisionModel());
+        }
+        if (input.getDefaultToolDecisionModel() != null) {
+            existing.setDefaultToolDecisionModel(input.getDefaultToolDecisionModel());
+        }
         return withLocalFileRoutes(userId, profileSettingsRepo.save(existing));
     }
 

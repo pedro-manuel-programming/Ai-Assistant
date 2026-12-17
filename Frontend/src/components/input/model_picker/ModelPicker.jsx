@@ -94,7 +94,7 @@ function ModelOption({ model, selected, selectedModelRef, onSelect }) {
   );
 }
 
-export default function ModelPicker({ api, localData, onError, value, onChange, requiredOutputModality, variant = "icon" }) {
+export default function ModelPicker({ api, localData, onError, value, onChange, requiredOutputModality, variant = "icon", listModels }) {
   const [models, setModels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -109,8 +109,8 @@ export default function ModelPicker({ api, localData, onError, value, onChange, 
 
   useEffect(() => {
     let active = true;
-    api.llm
-      .listModels({ path: MODEL_PATH })
+    const loadModels = listModels || ((params) => api.llm.listModels(params));
+    loadModels({ path: MODEL_PATH })
       .then((nextModels) => {
         if (!active) return;
         setModels(nextModels);
@@ -122,7 +122,7 @@ export default function ModelPicker({ api, localData, onError, value, onChange, 
     return () => {
       active = false;
     };
-  }, [api, localData, onError, value]);
+  }, [api, listModels, localData, onError, value]);
 
   const selectedModel = value ?? localData.currentModel;
 

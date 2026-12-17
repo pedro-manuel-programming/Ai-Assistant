@@ -1,36 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-export default function AssistantApp({ app, api, persisted = false, storedResponseId = null }) {
+export default function AssistantApp({ app, api }) {
   const iframeRef = useRef(null);
-  const [resourceHtml, setResourceHtml] = useState(null);
-  const resourceUrl = persisted && storedResponseId
-    ? `${api.client.baseUrl}/mcp-apps/stored-resource/${storedResponseId}`
-    : !persisted && app?.user && app?.mcpName && app?.toolName
-    ? `${api.client.baseUrl}/mcp-apps/resource?${new URLSearchParams({
-      user: app.user,
-      mcpName: app.mcpName,
-      toolName: app.toolName,
-    })}`
-    : null;
+  const isMath = app?.resourceUri === "ui://native/render-math";
+  const [frameHeight, setFrameHeight] = useState(isMath ? 96 : 400);
+  const theme = document.documentElement.dataset.theme || "dark";
 
-  useEffect(() => {
-    if (!resourceUrl) {
-      setResourceHtml(null);
-      return undefined;
-    }
-    const controller = new AbortController();
-    api.client.send(new URL(resourceUrl).pathname + new URL(resourceUrl).search, {
-      signal: controller.signal,
-    }).then(async response => {
-      if (!response.ok) throw new Error(`MCP app resource failed with status ${response.status}`);
-      setResourceHtml(await response.text());
-    }).catch(() => {
-      if (!controller.signal.aborted) setResourceHtml(null);
-    });
-    return () => controller.abort();
-  }, [api, resourceUrl]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const send = (source, message) => source.postMessage(message, "*");
     const parseValue = (value) => {
       if (typeof value !== "string") return value;
@@ -49,8 +25,10 @@ export default function AssistantApp({ app, api, persisted = false, storedRespon
         send(source, {
           jsonrpc: "2.0",
           method: "ui/notifications/tool-result",
-          params: result?.content ? result : {
-            content: [{ type: "text", text: String(result ?? "") }],
+          params: Array.isArray(result?.content) ? result : {
+            content: Array.isArray(result) && result.every(item => typeof item?.type === "string")
+              ? result
+              : [{ type: "text", text: typeof result === "string" ? result : JSON.stringify(result) }],
           },
         });
       }
@@ -72,7 +50,7 @@ export default function AssistantApp({ app, api, persisted = false, storedRespon
               updateModelContext: {},
               serverTools: {},
             },
-            hostContext: { displayMode: "inline", platform: "web" },
+            hostContext: { displayMode: "inline", platform: "web", theme: theme === "light" ? "light" : "dark" },
           },
         });
         return;
@@ -121,7 +99,7 @@ export default function AssistantApp({ app, api, persisted = false, storedRespon
       if (message.method === "ui/notifications/size-changed") {
         const height = Number(message.params?.height);
         if (Number.isFinite(height) && height > 0) {
-          iframeRef.current.style.height = `${Math.min(Math.max(height, 160), 900)}px`;
+          setFrameHeight(Math.min(Math.max(height, 96), 900));
         }
         return;
       }
@@ -135,7 +113,9 @@ export default function AssistantApp({ app, api, persisted = false, storedRespon
 
       if (message.method === "ui/open-link") {
         try {
-          const url = new URL(message.params?.url);
+          const target = message.params?.url;
+          if (typeof target !== "string" || !target.trim()) throw new Error("Missing URL");
+          const url = new URL(target, window.location.origin);
           if (!["http:", "https:"].includes(url.protocol)) throw new Error("Unsupported URL");
           window.open(url.href, "_blank", "noopener,noreferrer");
           send(event.source, { jsonrpc: "2.0", id: message.id, result: {} });
@@ -181,19 +161,49 @@ export default function AssistantApp({ app, api, persisted = false, storedRespon
 
     window.addEventListener("message", handleMessage);
     return () => window.removeEventListener("message", handleMessage);
-  }, [api, app]);
+  }, [api, app, theme]);
 
   if (!app?.content) return null;
+  let html = app.content;
+  if (isMath) html = applyTheme(html, theme);
+  if (app.resourceUri === "ui://cesium-map/mcp-app.html") {
+    // Cesium 1.123 emits bare worker imports under srcdoc. Use its synchronous
+    // ellipsoid mesh path and omit the InfoBox, which needs nested DOM access.
+    html = html.replace(/new Cesium\.Viewer\(["']cesiumContainer["'],\s*\{/, `new ((() => {
+      const terrain = Cesium.HeightmapTerrainData.prototype;
+      if (Cesium.VERSION === '1.123' && terrain._createMeshSync) {
+        terrain.createMesh = async function(options) { return this._createMeshSync(options); };
+      }
+      return Cesium.Viewer;
+    })())('cesiumContainer',{infoBox:false,`);
+  }
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white shadow-sm">
+    <div className="overflow-hidden rounded-2xl bg-[var(--color-background)]">
       <iframe
         ref={iframeRef}
         title="MCP App"
-        srcDoc={resourceHtml || app.content}
-        sandbox="allow-scripts allow-same-origin"
-        className="h-[min(70vh,640px)] w-full border-0"
+        srcDoc={html}
+        sandbox="allow-scripts allow-forms allow-pointer-lock"
+        allow="fullscreen"
+        style={{ height: `${frameHeight}px` }}
+        className="block w-full border-0"
       />
     </div>
   );
+}
+
+function applyTheme(html, theme) {
+  const dark = theme !== "light";
+  const background = dark ? "#0f0f0f" : "#ffffff";
+  const text = dark ? "#ececec" : "#2d2d2d";
+  // srcDoc avoids a blob pathname containing the origin. The sandbox isolates the DOM.
+  const resize = `<script>window.addEventListener('load', () => {
+    parent.postMessage({jsonrpc:'2.0', method:'ui/notifications/size-changed',
+      params:{height:Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)}}, '*');
+  }, {once:true});</script>`;
+  const style = `<style>html,body{background:${background}!important;color:${text}!important;scrollbar-color:#6b7280 transparent;scrollbar-width:thin;}body{margin:0;padding:1rem;text-align:left;font-size:1rem;line-height:1.5;white-space:pre-wrap;}body::-webkit-scrollbar{width:8px;}body::-webkit-scrollbar-track{background:transparent;}body::-webkit-scrollbar-thumb{background:#6b7280;border:2px solid transparent;border-radius:999px;background-clip:padding-box;}body::-webkit-scrollbar-thumb:hover{background:#9ca3af;background-clip:padding-box;}math{color:${text}!important;font-size:1em;}</style>`;
+  return html.includes("</head>")
+    ? html.replace("</head>", `${resize}${style}</head>`)
+    : `${resize}${style}${html}`;
 }

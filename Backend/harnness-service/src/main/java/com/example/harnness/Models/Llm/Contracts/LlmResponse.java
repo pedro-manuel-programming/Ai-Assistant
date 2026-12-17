@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.Builder.Default;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 @Getter 
 @Setter
@@ -19,4 +20,7 @@ public class LlmResponse {
     @Default
     List<LlmMediaDto> media = List.of();
     McpAppDto mcp_app;
+    @Default
+    @JsonProperty("mcp_apps")
+    List<McpAppDto> mcp_apps = List.of();
 }

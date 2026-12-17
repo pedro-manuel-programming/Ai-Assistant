@@ -93,6 +93,8 @@ public class McpRuntimeService {
         }
         tools.add(llmExtender.imageGenerationTool(userId, profile.getId()));
         tools.add(llmExtender.imageModelsTool());
+        tools.add(llmExtender.mathRenderingTool(appContext));
+        tools.add(llmExtender.mcpAppMetadataTool(appContext));
         nativeToolService.ensureDefaults(profile);
         return tools;
     }

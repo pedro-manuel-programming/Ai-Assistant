@@ -36,6 +36,14 @@ export default function LabSettingsPopup({
   const [chatNameNominator, setChatNameNominator] = useState(
     lab.chatNameNominator || "",
   );
+  const [defaultContextDecisionPruning, setDefaultContextDecisionPruning] = useState(
+    lab.defaultContextDecisionPruning === true,
+  );
+  const [defaultToolDecisionPruning, setDefaultToolDecisionPruning] = useState(
+    lab.defaultToolDecisionPruning === true,
+  );
+  const [defaultContextDecisionModel, setDefaultContextDecisionModel] = useState(lab.defaultContextDecisionModel || "typesafe/jev-1.14");
+  const [defaultToolDecisionModel, setDefaultToolDecisionModel] = useState(lab.defaultToolDecisionModel || "typesafe/jev-1.14");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const state = useSettingsLogic({
@@ -59,6 +67,12 @@ export default function LabSettingsPopup({
       label: "Documents",
       description: "Document uploads",
       Icon: LuFileText,
+    },
+    {
+      value: "optimizations",
+      label: "Optimizations",
+      description: "Context and tools",
+      Icon: LuSparkles,
     },
     {
       value: "tools",
@@ -85,6 +99,10 @@ export default function LabSettingsPopup({
         documents_url_uploader: documentsUrlUploader.trim() || null,
         documents_url_downloader: documentsUrlDownloader.trim() || null,
         chat_name_nominator: chatNameNominator.trim() || null,
+        default_context_decision_pruning: defaultContextDecisionPruning,
+        default_tool_decision_pruning: defaultToolDecisionPruning,
+        default_context_decision_model: defaultContextDecisionModel,
+        default_tool_decision_model: defaultToolDecisionModel,
       });
       onSave(updated);
       onClose();
@@ -160,13 +178,15 @@ export default function LabSettingsPopup({
                     ? "General"
                     : state.panel === "documents"
                       ? "Documents"
-                      : state.panel === "native-tools"
+                    : state.panel === "native-tools"
                         ? "Native-Tools"
+                      : state.panel === "optimizations"
+                        ? "Optimizations"
                       : "MCP"}
                 </span>
               )}
             </nav>
-            {state.panel !== "tools" && state.panel !== "native-tools" && (
+            {(state.panel === "general" || state.panel === "documents") && (
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">
                   Lab settings
@@ -234,6 +254,33 @@ export default function LabSettingsPopup({
                     {saving ? "Saving..." : "Save changes"}
                   </button>
                 </div>
+              </form>
+            )}
+            {state.panel === "optimizations" && (
+              <form onSubmit={save} className="grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">Lab settings</p>
+                  <h2 className="mt-1 text-2xl font-semibold text-[var(--color-text)]">Optimizations</h2>
+                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">Choose the optimization defaults inherited by new chats.</p>
+                </div>
+                <label className="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                  <input type="checkbox" checked={defaultContextDecisionPruning} onChange={(event) => setDefaultContextDecisionPruning(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                  <span><span className="block font-medium">Prune chat context by default</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Use the Decisions model to select relevant history for new chats.</span></span>
+                </label>
+                <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+                  Context pruning decision model
+                  <ModelPicker api={api} localData={localData} value={defaultContextDecisionModel} onChange={setDefaultContextDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
+                </label>
+                <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+                  Tool pruning decision model
+                  <ModelPicker api={api} localData={localData} value={defaultToolDecisionModel} onChange={setDefaultToolDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
+                </label>
+                <label className="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                  <input type="checkbox" checked={defaultToolDecisionPruning} onChange={(event) => setDefaultToolDecisionPruning(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                  <span><span className="block font-medium">Prune tools by default</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Give new chats only tools relevant to each question.</span></span>
+                </label>
+                {error && <p className="text-sm text-[var(--color-danger)]">{error}</p>}
+                <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm text-white">{saving ? "Saving..." : "Save changes"}</button></div>
               </form>
             )}
             {state.panel === "documents" && (

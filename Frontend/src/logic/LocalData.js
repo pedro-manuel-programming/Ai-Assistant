@@ -74,12 +74,12 @@ export class LocalData {
     this.notify();
   }
 
-  updateLastChatHistoryResponse(responseContent, media = [], mcpApp = null, responseId = null, inputTokens = 0, outputTokens = 0) {
+  updateLastChatHistoryResponse(responseContent, media = [], mcpApps = [], responseId = null, inputTokens = 0, outputTokens = 0) {
     const lastRound = this.currentChatHistory.at(-1);
     if (!lastRound) return;
     this.currentChatHistory = [
       ...this.currentChatHistory.slice(0, -1),
-        { ...lastRound, question: { ...lastRound.question, inputTokens }, response: responseContent || media.length || mcpApp ? { content: responseContent || "", media, mcp_app: mcpApp, responseId, outputTokens } : null }
+        { ...lastRound, question: { ...lastRound.question, inputTokens }, response: responseContent || media.length || mcpApps.length ? { content: responseContent || "", media, mcp_apps: mcpApps, responseId, outputTokens } : null }
     ];
     this.save();
     this.notify();

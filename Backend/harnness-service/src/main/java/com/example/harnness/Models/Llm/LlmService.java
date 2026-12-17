@@ -26,6 +26,7 @@ import com.example.harnness.Models.Llm.Contracts.LlmResponse;
 import com.example.harnness.Models.Llm.Contracts.LlmModelDto;
 import com.example.harnness.ProfileSettings.ProfileSettingsService;
 import com.example.harnness.ProfileSettings.Chat.ChatService;
+import com.example.harnness.ProfileSettings.Chat.ChatHistoryDto;
 import com.example.harnness.Tools.Mcp.Status.McpRuntimeService;
 import com.example.harnness.Tools.Mcp.McpAppContext;
 import com.example.harnness.Models.Llm.Contracts.McpAppDto;
@@ -51,6 +52,7 @@ public class LlmService {
     private final ObjectMapper objectMapper;
     private final FileStorageService fileStorageService;
     private final ImageService imageService;
+    private final Optimaizer optimaizer;
 
     //path = format/provider
     //open-ai/open-router
@@ -97,7 +99,7 @@ public class LlmService {
         Set<String> filters
     ){
         return userCall(user, path, model, systemPrompt, userPrompt, options,
-                profile, chatId, filters, List.of());
+                profile, chatId, filters, List.of(), null, null);
     }
 
     public Flux<LlmResponse> userCall(
@@ -109,9 +111,27 @@ public class LlmService {
         LlmOptions options,
         String profile,
         Long chatId,
-        Set<String> filters,
-        List<MultipartFile> files
-    ){
+         Set<String> filters,
+         List<MultipartFile> files
+     ){
+        return userCall(user, path, model, systemPrompt, userPrompt, options,
+                 profile, chatId, filters, files, null, null);
+    }
+
+    public Flux<LlmResponse> userCall(
+         String user,
+         String path,
+         String model,
+         String systemPrompt,
+         String userPrompt,
+         LlmOptions options,
+         String profile,
+         Long chatId,
+         Set<String> filters,
+         List<MultipartFile> files,
+         Boolean pruneContext,
+         Boolean pruneTools
+     ){
         String[] providerParts = splitPath(path);
         String format = providerParts[0];
         String provider = providerParts[1];
@@ -124,10 +144,25 @@ public class LlmService {
         Long profileSettingsId = profile == null
                 ? null
                 : profileSettingsService.findByUserAndName(userId, profile).getId();
-        McpAppContext appContext = new McpAppContext(user, profileSettingsId);
-        List<ToolCallback> tools = mcpRuntimeService.getToolsForProfile(user, profile, appContext);
-        
-        userPrompt = createContext(user, profile, chatId, filters)
+        McpAppContext appContext = new McpAppContext(user, userId, profileSettingsId, fileStorageService, objectMapper);
+        List<ToolCallback> tools = modelCapabilityService.supportsTools(path, model)
+                ? mcpRuntimeService.getToolsForProfile(user, profile, appContext)
+                : List.of();
+        boolean shouldPrune = pruneContext != null
+                ? pruneContext
+                : chatId != null && profileSettingsId != null && Boolean.TRUE.equals(chatService.findByExternalId(
+                        userId, profileSettingsId, user + "-" + chatId).getContextDecisionPruning());
+        boolean shouldPruneTools = pruneTools != null
+                ? pruneTools
+                : chatId != null && profileSettingsId != null && Boolean.TRUE.equals(chatService.findByExternalId(
+                        userId, profileSettingsId, user + "-" + chatId).getToolDecisionPruning());
+        if (shouldPruneTools) {
+            String toolDecisionModel = chatId == null ? null : chatService.findByExternalId(
+                    userId, profileSettingsId, user + "-" + chatId).getToolDecisionModel();
+            tools = optimaizer.toolPruning(userPrompt, toolDecisionModel == null ? "typesafe/jev-1.14" : toolDecisionModel, tools);
+        }
+
+        userPrompt = createContext(user, profile, chatId, filters, userPrompt, shouldPrune)
                 + "<Current-Question>"
                 + userPrompt;
 
@@ -146,12 +181,13 @@ public class LlmService {
         Flux<LlmResponse> response = llmFactory.create(format)
                  .call(provider, createSystemPrompt(userId, profileSettingsId, systemPrompt),
                          userPrompt, options, null, tools, requestMedia, files);
-        return response.map(item -> withApp(persistMedia(item, userId, profileSettingsId), appContext.take()));
+        return response.map(item -> withApps(persistMedia(item, userId, profileSettingsId), appContext.takeAll()));
     }
 
-    private LlmResponse withApp(LlmResponse response, McpAppDto app) {
-        if (app == null) return response;
-        response.setMcp_app(app);
+    private LlmResponse withApps(LlmResponse response, List<McpAppDto> apps) {
+        if (apps == null || apps.isEmpty()) return response;
+        response.setMcp_apps(apps);
+        response.setMcp_app(apps.get(0));
         return response;
     }
 
@@ -183,7 +219,13 @@ public class LlmService {
             Long profileSettingsId) {
     }
 
-    private String createContext(String userEmail,String profile, Long chatId, Set<String> filters){
+    private String createContext(
+            String userEmail,
+            String profile,
+            Long chatId,
+            Set<String> filters,
+            String lastUserQuestion,
+            Boolean pruneContext) {
 
         if (filters == null || !filters.contains("full-chat")) {
             return "";
@@ -198,10 +240,18 @@ public class LlmService {
                 .findByUserAndName(userId, profile)
                 .getId();
 
-        return chatService.getHistory(
-                userId,
-                profileSettingId,
-                userEmail + "-" + chatId);
+        try {
+            List<ChatHistoryDto> history = Boolean.TRUE.equals(pruneContext)
+                    ? optimaizer.contextPruning(userId, profileSettingId,
+                            userEmail + "-" + chatId, lastUserQuestion,
+                            chatService.findByExternalId(userId, profileSettingId, userEmail + "-" + chatId).getContextDecisionModel() == null
+                                    ? "typesafe/jev-1.14"
+                                    : chatService.findByExternalId(userId, profileSettingId, userEmail + "-" + chatId).getContextDecisionModel())
+                    : chatService.getModelHistory(userId, profileSettingId, userEmail + "-" + chatId);
+            return objectMapper.writeValueAsString(history);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Could not serialize model chat context", exception);
+        }
     }
 
     private String[] splitPath(String path){

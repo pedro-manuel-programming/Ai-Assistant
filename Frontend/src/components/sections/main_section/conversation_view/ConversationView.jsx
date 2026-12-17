@@ -10,7 +10,7 @@ export default function ConversationView({
   history,
   response,
   responseMedia,
-  responseApp,
+  responseApps = [],
   sending,
   error,
   errorClosing,
@@ -28,7 +28,7 @@ export default function ConversationView({
         className="conversation-scroll h-full overflow-y-auto p-6"
       >
         <div className="mx-auto grid max-w-3xl gap-6 pb-20 pt-20">
-          {!history.length && !response && !responseMedia?.length && !responseApp && <EmptyChatState />}
+          {!history.length && !response && !responseMedia?.length && !responseApps.length && <EmptyChatState />}
           {history.map((round, index) => (
             <ChatRound
               api={api}
@@ -36,14 +36,14 @@ export default function ConversationView({
               round={round}
             />
           ))}
-          {sending && !response && !responseMedia?.length && !responseApp && (
+          {sending && !response && !responseMedia?.length && !responseApps.length && (
             <div className="response-pending" role="status" aria-label="Waiting for response">
               <span className="response-pending-dot" />
               <span className="response-pending-dot" />
               <span className="response-pending-dot" />
             </div>
           )}
-          {(response || responseMedia?.length > 0 || responseApp) && (
+          {(response || responseMedia?.length > 0 || responseApps.length > 0) && (
             <div className="chat-message-enter">
               {response && (
                 <div className="response-text-enter">
@@ -55,7 +55,7 @@ export default function ConversationView({
                   <AssistantMedia api={api} media={responseMedia} />
                 </div>
               )}
-              <AssistantApp app={responseApp} api={api} />
+              {responseApps.map((app, index) => <AssistantApp key={`${app.toolName || "app"}-${index}`} app={app} api={api} />)}
               <span
                 className="typing-cursor"
                 aria-label="Response is streaming"

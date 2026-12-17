@@ -60,9 +60,11 @@ export class UserData {
     return updatedLab;
   }
 
-  replaceLab(lab) {
-    const updatedLab = lab instanceof LabDto ? lab : new LabDto(lab);
-    this.labs = this.labs.map(candidate => candidate.id === updatedLab.id ? updatedLab : candidate);
+  updateLabSettings(profile) {
+    const existing = this.labs.find(lab => lab.id === profile.id);
+    if (!existing) throw new Error("Lab is no longer available");
+    const updatedLab = new LabDto({ ...existing, ...profile, chats: existing.chats });
+    this.labs = this.labs.map(lab => lab.id === profile.id ? updatedLab : lab);
     this.save();
     return updatedLab;
   }

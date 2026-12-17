@@ -1,5 +1,6 @@
 package com.example.harnness.ProfileSettings.Chat;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -48,6 +49,25 @@ class ChatServiceTest {
 
     @InjectMocks
     private ChatService chatService;
+
+    @Test
+    void newChatsCopyIndependentPruningDefaultsWithoutChangingOlderChats() {
+        ProfileSettings lab = new ProfileSettings();
+        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L)).thenReturn(Optional.of(lab));
+        when(chatRepo.save(any(Chat.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        lab.setDefaultContextDecisionPruning(true);
+        lab.setDefaultToolDecisionPruning(false);
+        Chat first = chatService.create(1L, 2L, new Chat());
+        lab.setDefaultContextDecisionPruning(false);
+        lab.setDefaultToolDecisionPruning(true);
+        Chat second = chatService.create(1L, 2L, new Chat());
+
+        assertEquals(Boolean.TRUE, first.getContextDecisionPruning());
+        assertEquals(Boolean.FALSE, first.getToolDecisionPruning());
+        assertEquals(Boolean.FALSE, second.getContextDecisionPruning());
+        assertEquals(Boolean.TRUE, second.getToolDecisionPruning());
+    }
 
     @Test
     void createAssociatesChatWithProfileSettings() {
