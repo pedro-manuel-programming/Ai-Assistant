@@ -44,7 +44,7 @@ public class McpRuntimeService {
     private final Map<String, String> failedUsers = new ConcurrentHashMap<>();
     private final Map<String, McpStatusDto> statuses = new ConcurrentHashMap<>();
 
-    @Transactional(readOnly = true)
+    @Transactional
     public void startEagerMcps() {
         Set<Long> loaded = new HashSet<>();
         profileSettingsRepo.findAll().forEach(profile -> profile.getMcps().stream()
@@ -64,6 +64,15 @@ public class McpRuntimeService {
             String email,
             String profileName,
             McpAppContext appContext) {
+        return getToolsForProfile(email, profileName, appContext, null);
+    }
+
+    @Transactional
+    public List<ToolCallback> getToolsForProfile(
+            String email,
+            String profileName,
+            McpAppContext appContext,
+            String modelCallId) {
         Long userId = userRepo.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email))
                 .getId();
@@ -91,10 +100,11 @@ public class McpRuntimeService {
                     .map(ToolCallback.class::cast)
                     .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
         }
-        tools.add(llmExtender.imageGenerationTool(userId, profile.getId()));
+        tools.add(llmExtender.imageGenerationTool(userId, profile.getId(), appContext));
         tools.add(llmExtender.imageModelsTool());
         tools.add(llmExtender.mathRenderingTool(appContext));
         tools.add(llmExtender.mcpAppMetadataTool(appContext));
+        tools.add(llmExtender.searxngSearchTool(modelCallId));
         nativeToolService.ensureDefaults(profile);
         return tools;
     }

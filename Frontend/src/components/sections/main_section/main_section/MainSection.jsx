@@ -150,6 +150,7 @@ export default function MainSection({ api, userData, localData }) {
         filters: ["full-chat"],
         pruneContext: chat.contextDecisionPruning === true,
         pruneTools: chat.toolDecisionPruning === true,
+        pruneSkills: chat.skillDecisionPruning === true,
       };
       let attachments = [];
       if (files.length > 0) {

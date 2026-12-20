@@ -9,8 +9,11 @@ import java.util.UUID;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.content.Media;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
@@ -35,12 +38,20 @@ import com.example.harnness.Files.FileDto;
 import com.example.harnness.Files.FileStorageService;
 import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 import com.example.harnness.Models.Images.ImageService;
+import com.example.harnness.Models.Llm.Advisor.DynamicToolCallingAdvisor;
+import com.example.harnness.Models.Llm.Advisor.ToolResultCompactingAdvisor;
+import com.example.harnness.Models.Llm.Security.Guardrails;
+import com.example.harnness.Tools.Native.LlmExtender;
+import com.example.harnness.ProfileSettings.Skill.Skill;
+import com.example.harnness.ProfileSettings.Skill.SkillService;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class LlmService {
 
     private final LlmFactory llmFactory;
@@ -53,6 +64,9 @@ public class LlmService {
     private final FileStorageService fileStorageService;
     private final ImageService imageService;
     private final Optimaizer optimaizer;
+    private final Guardrails guardrails;
+    private final LlmExtender llmExtender;
+    private final SkillService skillService;
 
     //path = format/provider
     //open-ai/open-router
@@ -69,9 +83,10 @@ public class LlmService {
             String model,
             String systemPrompt,
             String userPrompt,
-            LlmOptions options
+        LlmOptions options
         ) {
 
+        log.info("-----------Start------------");
         String[] providerParts = splitPath(path);
         String format = providerParts[0];
         String provider = providerParts[1];
@@ -80,10 +95,11 @@ public class LlmService {
         modelCapabilityService.applyOutputDefaults(path, model, options);
 
         if (isImageRequest(options)) {
-            return imageService.generate(path, userPrompt, options, List.of());
+            return imageService.generate(path, addRuntimeContext(userPrompt), options, List.of());
         }
+        modelCapabilityService.validateTextOutput(path, model);
         return llmFactory.create(format)
-                .call(provider, createSystemPrompt(null, null, systemPrompt), userPrompt,
+                .call(provider, createSystemPrompt(null, null, systemPrompt), addRuntimeContext(userPrompt),
                         options, null, null, List.of());
     }
 
@@ -131,40 +147,119 @@ public class LlmService {
          List<MultipartFile> files,
          Boolean pruneContext,
          Boolean pruneTools
-     ){
-        String[] providerParts = splitPath(path);
+      ){
+         return userCall(user, path, model, systemPrompt, userPrompt, options, profile, chatId, filters, files,
+                 pruneContext, pruneTools, null);
+      }
+
+    public Flux<LlmResponse> userCall(
+         String user,
+         String path,
+         String model,
+         String systemPrompt,
+         String userPrompt,
+         LlmOptions options,
+         String profile,
+         Long chatId,
+         Set<String> filters,
+         List<MultipartFile> files,
+         Boolean pruneContext,
+         Boolean pruneTools,
+         Boolean pruneSkills
+       ){
+          return userCall(user, path, model, systemPrompt, userPrompt, options, profile, chatId, filters, files,
+                  pruneContext, pruneTools, pruneSkills, null);
+       }
+
+     public Flux<LlmResponse> userCall(
+          String user,
+          String path,
+          String model,
+          String systemPrompt,
+          String userPrompt,
+          LlmOptions options,
+          String profile,
+          Long chatId,
+          Set<String> filters,
+          List<MultipartFile> files,
+          Boolean pruneContext,
+          Boolean pruneTools,
+          Boolean pruneSkills,
+         String modelCallId
+       ){
+         log.info("-----------Start------------");
+         modelCallId = modelCallId == null || modelCallId.isBlank()
+                 ? UUID.randomUUID().toString() : modelCallId.trim();
+         String[] providerParts = splitPath(path);
         String format = providerParts[0];
         String provider = providerParts[1];
 
         options = initOptions(options, model);
         modelCapabilityService.applyOutputDefaults(path, model, options);
+        if (!isImageRequest(options)) {
+            modelCapabilityService.validateTextOutput(path, model);
+        }
         modelCapabilityService.validate(path, model, files.stream().map(this::modality).toList());
 
         Long userId = userService.findIdByEmail(user);
-        Long profileSettingsId = profile == null
-                ? null
-                : profileSettingsService.findByUserAndName(userId, profile).getId();
+         Long profileSettingsId = profile == null
+                 ? null
+                 : profileSettingsService.findByUserAndName(userId, profile).getId();
+         List<Skill> availableSkills = profile == null || profileSettingsId == null
+                 ? List.of()
+                 : skillService.findForModel(userId, profileSettingsId, profile);
         McpAppContext appContext = new McpAppContext(user, userId, profileSettingsId, fileStorageService, objectMapper);
-        List<ToolCallback> tools = modelCapabilityService.supportsTools(path, model)
-                ? mcpRuntimeService.getToolsForProfile(user, profile, appContext)
-                : List.of();
-        boolean shouldPrune = pruneContext != null
+        boolean supportsTools = modelCapabilityService.supportsTools(path, model);
+         List<ToolCallback> availableTools = supportsTools
+                  ? mcpRuntimeService.getToolsForProfile(user, profile, appContext, modelCallId)
+                 : List.of();
+         List<ToolCallback> selectedTools = List.of();
+         List<ChatHistoryDto> selectedHistory = List.of();
+         boolean shouldPruneContext = pruneContext != null
                 ? pruneContext
                 : chatId != null && profileSettingsId != null && Boolean.TRUE.equals(chatService.findByExternalId(
                         userId, profileSettingsId, user + "-" + chatId).getContextDecisionPruning());
-        boolean shouldPruneTools = pruneTools != null
+         boolean shouldPruneTools = pruneTools != null
                 ? pruneTools
                 : chatId != null && profileSettingsId != null && Boolean.TRUE.equals(chatService.findByExternalId(
-                        userId, profileSettingsId, user + "-" + chatId).getToolDecisionPruning());
-        if (shouldPruneTools) {
-            String toolDecisionModel = chatId == null ? null : chatService.findByExternalId(
-                    userId, profileSettingsId, user + "-" + chatId).getToolDecisionModel();
-            tools = optimaizer.toolPruning(userPrompt, toolDecisionModel == null ? "typesafe/jev-1.14" : toolDecisionModel, tools);
-        }
+                         userId, profileSettingsId, user + "-" + chatId).getToolDecisionPruning());
+         boolean shouldPruneSkills = pruneSkills != null
+                 ? pruneSkills
+                 : chatId != null && profileSettingsId != null && Boolean.TRUE.equals(chatService.findByExternalId(
+                         userId, profileSettingsId, user + "-" + chatId).getSkillDecisionPruning());
+         if (shouldPruneTools || shouldPruneContext) {
+             String toolDecisionModel = chatId == null ? null : chatService.findByExternalId(
+                     userId, profileSettingsId, user + "-" + chatId).getToolDecisionModel();
+             String contextDecisionModel = chatId == null ? null : chatService.findByExternalId(
+                     userId, profileSettingsId, user + "-" + chatId).getContextDecisionModel();
+             Double decisionThreshold = chatId == null ? 0.50 : chatService.findByExternalId(
+                     userId, profileSettingsId, user + "-" + chatId).getDecisionThreshold();
+             String pruningDecisionModel = shouldPruneTools ? toolDecisionModel : contextDecisionModel;
+             Optimaizer.PruningResult pruning = optimaizer.prune(
+                     userPrompt,
+                     pruningDecisionModel == null ? "typesafe/jev-1.14" : pruningDecisionModel,
+                     decisionThreshold,
+                     shouldPruneTools,
+                     shouldPruneContext,
+                     userId,
+                     profileSettingsId,
+                     user + "-" + chatId,
+                     availableTools);
+             selectedTools = pruning.tools();
+             selectedHistory = pruning.history();
+          }
+         List<Skill> selectedSkills = shouldPruneSkills
+                 ? optimaizer.skillPruning(userPrompt,
+                         chatId == null ? "typesafe/jev-1.14" : chatService.findByExternalId(
+                                 userId, profileSettingsId, user + "-" + chatId).getSkillDecisionModel(),
+                         availableSkills)
+                 : availableSkills;
 
-        userPrompt = createContext(user, profile, chatId, filters, userPrompt, shouldPrune)
-                + "<Current-Question>"
-                + userPrompt;
+         userPrompt = createContext(user, profile, chatId, filters, userPrompt, shouldPruneContext,
+                 shouldPruneContext ? selectedHistory : null)
+                 + "<Current-Question>"
+                 + userPrompt;
+         userPrompt = addRuntimeContext(userPrompt);
 
         List<Media> contextMedia = chatId == null || profileSettingsId == null
                 ? List.of()
@@ -178,24 +273,74 @@ public class LlmService {
                     .map(item -> persistMedia(item, userId, profileSettingsId));
         }
 
+         String resolvedSystemPrompt = createSystemPrompt(userId, profileSettingsId, systemPrompt, selectedSkills);
+        List<Advisor> advisors = null;
+        if (supportsTools) {
+            List<ToolCallback> catalogTools = wrapDynamicTools(availableTools, resolvedSystemPrompt);
+             List<ToolCallback> alwaysAvailableNativeTools = shouldPruneTools
+                     ? List.of()
+                     : availableTools.stream()
+                             .filter(tool -> tool.getToolDefinition().name().startsWith("native_"))
+                             .toList();
+            List<ToolCallback> initiallyLoaded = guardrails.wrapTools(selectedTools.stream()
+                    .toList(), resolvedSystemPrompt);
+             DynamicToolSession toolSession = new DynamicToolSession(catalogTools, initiallyLoaded);
+             ToolResultStore resultStore = new ToolResultStore();
+             List<ToolCallback> alwaysPresent = new ArrayList<>(alwaysAvailableNativeTools);
+             alwaysPresent.add(llmExtender.listToolsTool(toolSession));
+             alwaysPresent.add(llmExtender.loadToolsTool(toolSession));
+             alwaysPresent.add(llmExtender.getToolResultTool(resultStore));
+             toolSession.setAlwaysPresent(alwaysPresent);
+             selectedTools = toolSession.snapshot();
+             advisors = List.of(new ToolResultCompactingAdvisor(toolSession, resultStore));
+        }
+
         Flux<LlmResponse> response = llmFactory.create(format)
-                 .call(provider, createSystemPrompt(userId, profileSettingsId, systemPrompt),
-                         userPrompt, options, null, tools, requestMedia, files);
-        return response.map(item -> withApps(persistMedia(item, userId, profileSettingsId), appContext.takeAll()));
+                 .call(provider, resolvedSystemPrompt,
+                         userPrompt, options, advisors, selectedTools, requestMedia, files);
+        return response.map(item -> withContextOutput(
+                persistMedia(item, userId, profileSettingsId), appContext));
     }
 
-    private LlmResponse withApps(LlmResponse response, List<McpAppDto> apps) {
-        if (apps == null || apps.isEmpty()) return response;
-        response.setMcp_apps(apps);
-        response.setMcp_app(apps.get(0));
+    private List<ToolCallback> wrapDynamicTools(List<ToolCallback> tools, String systemPrompt) {
+        List<ToolCallback> nativeTools = tools.stream()
+                .filter(tool -> tool.getToolDefinition().name().startsWith("native_"))
+                .toList();
+        List<ToolCallback> mcpTools = guardrails.wrapTools(tools.stream()
+                .filter(tool -> !tool.getToolDefinition().name().startsWith("native_"))
+                .toList(), systemPrompt);
+        List<ToolCallback> result = new ArrayList<>(nativeTools);
+        result.addAll(mcpTools);
+        return result;
+    }
+
+    private LlmResponse withContextOutput(LlmResponse response, McpAppContext appContext) {
+        List<McpAppDto> apps = appContext.takeAll();
+        if (apps != null && !apps.isEmpty()) {
+            response.setMcp_apps(apps);
+            response.setMcp_app(apps.get(0));
+        }
+        List<LlmMediaDto> generatedMedia = appContext.takeMedia();
+        if (!generatedMedia.isEmpty()) {
+            List<LlmMediaDto> media = new ArrayList<>(response.getMedia());
+            media.addAll(generatedMedia);
+            response.setMedia(media);
+        }
         return response;
     }
 
     public String createSystemPrompt(Long userId, Long profileSettingsId, String systemPrompt) {
+        return createSystemPrompt(userId, profileSettingsId, systemPrompt, List.of());
+    }
+
+    public String createSystemPrompt(Long userId, Long profileSettingsId, String systemPrompt, List<Skill> skills) {
         try {
             return objectMapper.writeValueAsString(new SystemPrompt(
                     new UserData(userId, profileSettingsId),
-                    systemPrompt));
+                    systemPrompt,
+                    skills == null ? List.of() : skills.stream()
+                            .map(skill -> new SkillPrompt(skill.getName(), skill.getDescription(), skill.getContent()))
+                            .toList()));
         } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to create system prompt", exception);
         }
@@ -211,8 +356,11 @@ public class LlmService {
 
     public record SystemPrompt(
             @JsonProperty("user-data") UserData userData,
-            @JsonProperty("user-custom-system-prompt") String userCustomSystemPrompt) {
+            @JsonProperty("user-custom-system-prompt") String userCustomSystemPrompt,
+            @JsonProperty("skills") List<SkillPrompt> skills) {
     }
+
+    public record SkillPrompt(String name, String description, String content) {}
 
     public record UserData(
             Long userId,
@@ -225,7 +373,8 @@ public class LlmService {
             Long chatId,
             Set<String> filters,
             String lastUserQuestion,
-            Boolean pruneContext) {
+            Boolean pruneContext,
+            List<ChatHistoryDto> selectedHistory) {
 
         if (filters == null || !filters.contains("full-chat")) {
             return "";
@@ -242,16 +391,18 @@ public class LlmService {
 
         try {
             List<ChatHistoryDto> history = Boolean.TRUE.equals(pruneContext)
-                    ? optimaizer.contextPruning(userId, profileSettingId,
-                            userEmail + "-" + chatId, lastUserQuestion,
-                            chatService.findByExternalId(userId, profileSettingId, userEmail + "-" + chatId).getContextDecisionModel() == null
-                                    ? "typesafe/jev-1.14"
-                                    : chatService.findByExternalId(userId, profileSettingId, userEmail + "-" + chatId).getContextDecisionModel())
+                    ? selectedHistory == null ? List.of() : selectedHistory
                     : chatService.getModelHistory(userId, profileSettingId, userEmail + "-" + chatId);
             return objectMapper.writeValueAsString(history);
         } catch (JacksonException exception) {
             throw new IllegalStateException("Could not serialize model chat context", exception);
         }
+    }
+
+    private String addRuntimeContext(String userPrompt) {
+        String currentTime = ZonedDateTime.now().format(DateTimeFormatter.ISO_ZONED_DATE_TIME);
+        return "<Runtime-Context><Current-Date-Time>" + currentTime
+                + "</Current-Date-Time></Runtime-Context>\n" + userPrompt;
     }
 
     private String[] splitPath(String path){

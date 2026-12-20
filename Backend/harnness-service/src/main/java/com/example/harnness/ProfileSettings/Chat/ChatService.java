@@ -186,8 +186,13 @@ public class ChatService {
         if (chat.getToolDecisionPruning() == null) {
             chat.setToolDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultToolDecisionPruning()));
         }
+        if (chat.getSkillDecisionPruning() == null) {
+            chat.setSkillDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultSkillDecisionPruning()));
+        }
         if (chat.getContextDecisionModel() == null) chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
         if (chat.getToolDecisionModel() == null) chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
+        if (chat.getDecisionThreshold() == null) chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
+        if (chat.getSkillDecisionModel() == null) chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
         Chat savedChat = chatRepo.save(chat);
 
         Question question = new Question();
@@ -215,8 +220,13 @@ public class ChatService {
         if (chat.getToolDecisionPruning() == null) {
             chat.setToolDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultToolDecisionPruning()));
         }
+        if (chat.getSkillDecisionPruning() == null) {
+            chat.setSkillDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultSkillDecisionPruning()));
+        }
         if (chat.getContextDecisionModel() == null) chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
         if (chat.getToolDecisionModel() == null) chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
+        if (chat.getDecisionThreshold() == null) chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
+        if (chat.getSkillDecisionModel() == null) chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
         return chatRepo.save(chat);
     }
 
@@ -249,8 +259,13 @@ public class ChatService {
         if (input.getToolDecisionPruning() != null) {
             existing.setToolDecisionPruning(input.getToolDecisionPruning());
         }
+        if (input.getSkillDecisionPruning() != null) {
+            existing.setSkillDecisionPruning(input.getSkillDecisionPruning());
+        }
         if (input.getContextDecisionModel() != null) existing.setContextDecisionModel(input.getContextDecisionModel());
         if (input.getToolDecisionModel() != null) existing.setToolDecisionModel(input.getToolDecisionModel());
+        if (input.getDecisionThreshold() != null) existing.setDecisionThreshold(input.getDecisionThreshold());
+        if (input.getSkillDecisionModel() != null) existing.setSkillDecisionModel(input.getSkillDecisionModel());
         return chatRepo.save(existing);
     }
 

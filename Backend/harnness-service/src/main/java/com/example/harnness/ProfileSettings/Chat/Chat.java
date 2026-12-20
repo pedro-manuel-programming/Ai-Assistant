@@ -54,11 +54,20 @@ public class Chat {
     @Column(name = "tool_decision_pruning")
     private Boolean toolDecisionPruning;
 
+    @Column(name = "skill_decision_pruning")
+    private Boolean skillDecisionPruning;
+
     @Column(name = "context_decision_model", length = 255)
     private String contextDecisionModel;
 
     @Column(name = "tool_decision_model", length = 255)
     private String toolDecisionModel;
+
+    @Column(name = "decision_threshold")
+    private Double decisionThreshold;
+
+    @Column(name = "skill_decision_model", length = 255)
+    private String skillDecisionModel;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)

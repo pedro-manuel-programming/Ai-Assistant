@@ -10,7 +10,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.example.harnness.Models.Llm.Contracts.LlmOptions;
@@ -61,19 +63,17 @@ public class LlmController {
              @RequestParam(required = false) Long chatId,
              @RequestParam(required = false) Set<String> filters,
              @RequestParam(required = false) Boolean pruneContext,
-             @RequestParam(required = false) Boolean pruneTools
+             @RequestParam(required = false) Boolean pruneTools,
+              @RequestParam(required = false) Boolean pruneSkills,
+              @RequestHeader(value = "X-Model-Call-Id", required = false) String modelCallId
         ) {
         // Stream a user-scoped response with profile, chat, and tool-filter context.
-        return llmService.userCall(
-                authenticatedEmail(authentication),
-                path,
-                model,
-                systemPrompt,
-                userPrompt,
-                options,
-                profile,
-                chatId,
-                 filters, List.of(), pruneContext, pruneTools);
+        if (pruneSkills == null) {
+            return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
+                     options, profile, chatId, filters, List.of(), pruneContext, pruneTools, null, modelCallId);
+        }
+        return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
+                options, profile, chatId, filters, List.of(), pruneContext, pruneTools, pruneSkills, modelCallId);
     }
 
     @PostMapping(value = "/userCall", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
@@ -89,16 +89,24 @@ public class LlmController {
             @RequestParam(required = false) String profile,
              @RequestParam(required = false) Long chatId,
              @RequestParam(required = false) Set<String> filters,
-             @RequestParam(required = false) Boolean pruneContext,
-             @RequestParam(required = false) Boolean pruneTools,
-             @RequestPart(value = "files", required = false) List<MultipartFile> files) {
+              @RequestParam(required = false) Boolean pruneContext,
+               @RequestParam(required = false) Boolean pruneTools,
+               @RequestParam(required = false) Boolean pruneSkills,
+               @RequestPart(value = "files", required = false) List<MultipartFile> files,
+               @RequestHeader(value = "X-Model-Call-Id", required = false) String modelCallId) {
         // Stream a user-scoped response while forwarding uploaded files for document-capable models.
+        if (pruneSkills == null) {
+            return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
+                     options, profile, chatId, filters, files == null ? List.of() : files, pruneContext, pruneTools, null, modelCallId);
+        }
         return llmService.userCall(authenticatedEmail(authentication), path, model, systemPrompt, userPrompt,
-                 options, profile, chatId, filters,
-                 files == null ? List.of() : files, pruneContext, pruneTools);
+                options, profile, chatId, filters, files == null ? List.of() : files, pruneContext, pruneTools, pruneSkills, modelCallId);
     }
 
     private String authenticatedEmail(Authentication authentication) {
+        if (authentication == null) {
+            authentication = SecurityContextHolder.getContext().getAuthentication();
+        }
         return userService.findById(Long.valueOf(authentication.getName())).getEmail();
     }
 }

@@ -122,6 +122,7 @@ public class McpPool {
         validateMcp(dto);
         return ServerParameters.builder(dto.getBuilder())
         .args(splitArgs(dto.getArgs()))
+        .env(dto.getEnv())
         .build();
     }
 
@@ -210,6 +211,7 @@ public class McpPool {
                     .name(persistedMcp.getName())
                     .builder(stringArgument(persistedMcp, "builder"))
                     .args(stringArgument(persistedMcp, "args"))
+                    .env(stringMapArgument(persistedMcp, "env"))
                     .build();
             localMcpPool.get(user).put(input.getName(), input);
             if (!isLoaded(user, input.getName(), "local")) {

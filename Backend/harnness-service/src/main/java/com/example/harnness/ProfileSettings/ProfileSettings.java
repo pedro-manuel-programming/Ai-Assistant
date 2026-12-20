@@ -8,6 +8,7 @@ import com.example.harnness.ProfileSettings.GlobalContext.GlobalContext;
 import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
 import com.example.harnness.ProfileSettings.Chat.Chat;
 import com.example.harnness.Tools.Native.NativeTool;
+import com.example.harnness.ProfileSettings.Skill.Skill;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonAlias;
@@ -79,6 +80,11 @@ public class ProfileSettings {
     @JsonAlias("defaultToolDecisionPruning")
     private Boolean defaultToolDecisionPruning = false;
 
+    @Column(name = "default_skill_decision_pruning")
+    @JsonProperty("default_skill_decision_pruning")
+    @JsonAlias("defaultSkillDecisionPruning")
+    private Boolean defaultSkillDecisionPruning = false;
+
     @Column(name = "default_context_decision_model", length = 255)
     @JsonProperty("default_context_decision_model")
     @JsonAlias("defaultContextDecisionModel")
@@ -88,6 +94,16 @@ public class ProfileSettings {
     @JsonProperty("default_tool_decision_model")
     @JsonAlias("defaultToolDecisionModel")
     private String defaultToolDecisionModel = "typesafe/jev-1.14";
+
+    @Column(name = "default_decision_threshold")
+    @JsonProperty("default_decision_threshold")
+    @JsonAlias("defaultDecisionThreshold")
+    private Double defaultDecisionThreshold = 0.50;
+
+    @Column(name = "default_skill_decision_model", length = 255)
+    @JsonProperty("default_skill_decision_model")
+    @JsonAlias("defaultSkillDecisionModel")
+    private String defaultSkillDecisionModel = "typesafe/jev-1.14";
 
     @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -113,4 +129,8 @@ public class ProfileSettings {
     @JsonIgnore
     @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<NativeTool> nativeTools = new ArrayList<>();
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Skill> skills = new ArrayList<>();
 }

@@ -73,11 +73,20 @@ public class ProfileSettingsService {
         if (input.getDefaultToolDecisionPruning() != null) {
             existing.setDefaultToolDecisionPruning(input.getDefaultToolDecisionPruning());
         }
+        if (input.getDefaultSkillDecisionPruning() != null) {
+            existing.setDefaultSkillDecisionPruning(input.getDefaultSkillDecisionPruning());
+        }
         if (input.getDefaultContextDecisionModel() != null) {
             existing.setDefaultContextDecisionModel(input.getDefaultContextDecisionModel());
         }
         if (input.getDefaultToolDecisionModel() != null) {
             existing.setDefaultToolDecisionModel(input.getDefaultToolDecisionModel());
+        }
+        if (input.getDefaultDecisionThreshold() != null) {
+            existing.setDefaultDecisionThreshold(input.getDefaultDecisionThreshold());
+        }
+        if (input.getDefaultSkillDecisionModel() != null) {
+            existing.setDefaultSkillDecisionModel(input.getDefaultSkillDecisionModel());
         }
         return withLocalFileRoutes(userId, profileSettingsRepo.save(existing));
     }

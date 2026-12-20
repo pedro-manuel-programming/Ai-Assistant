@@ -9,7 +9,7 @@ import ThemeWave from "../../animation/theme_wave/ThemeWave.jsx";
 import NotificationCenter from "../../notifications/notification_center/NotificationCenter.jsx";
 import AuthScreen from "../../auth/AuthScreen.jsx";
 
-const defaultBaseUrl = "http://localhost:8080";
+const defaultBaseUrl = "http://localhost:8081";
 export default function Base() {
   const [theme, setTheme] = useState(
     () => globalThis.localStorage?.getItem("harnness-theme") || "dark",
@@ -90,17 +90,22 @@ export default function Base() {
               url: option.url || `/users/${context.userData.userId}/notifications/${notification.notificationId}/solve?solution=${encodeURIComponent(solution)}`,
             };
           });
-          const nextNotification = {
-            ...notification,
-            message,
+           const nextNotification = {
+             ...notification,
+             message: notification.progress && notification.progressPercent != null
+               ? `${notification.progressPercent}% - ${message}`
+               : message,
             options,
             receivedAt: Date.now(),
           };
-           setNotifications((current) =>
-             current.some((item) => item.notificationId === nextNotification.notificationId)
-               ? current
-               : [...current, nextNotification],
-           );
+           setNotifications((current) => {
+             const index = current.findIndex((item) => item.notificationId === nextNotification.notificationId);
+             if (index < 0) return [...current, nextNotification];
+             if (!nextNotification.progress) return current;
+             const updated = [...current];
+             updated[index] = { ...updated[index], ...nextNotification };
+             return updated;
+           });
         },
         onError: (error) =>
           console.warn("Notification subscription unavailable", error),

@@ -33,6 +33,7 @@ export default function useSettingsLogic({
     type: "local",
     builder: "npx",
     args: "",
+    envText: "",
     url: "",
     transport: "AUTO",
     advanced: false,
@@ -219,10 +220,20 @@ export default function useSettingsLogic({
           : form.auth === "API_KEY"
             ? { [form.header]: form.value }
             : {};
-      const args =
-        form.type === "local"
-          ? { builder: form.builder, args: form.args }
-          : { url: form.url, transport: form.transport, headers };
+      let args;
+      if (form.type === "local") {
+        const env = {};
+        for (const line of form.envText.split("\n")) {
+          const value = line.trim();
+          if (!value) continue;
+          const separator = value.indexOf("=");
+          if (separator <= 0) throw new Error(`Invalid environment variable: ${value}`);
+          env[value.slice(0, separator).trim()] = value.slice(separator + 1);
+        }
+        args = { builder: form.builder, args: form.args, env };
+      } else {
+        args = { url: form.url, transport: form.transport, headers };
+      }
       await api.profileMcps.validate(userId, getProfileId(), {
         name: form.name,
         type: form.type,
@@ -254,6 +265,7 @@ export default function useSettingsLogic({
     mcpType: form.type,
     mcpBuilder: form.builder,
     mcpArgs: form.args,
+    mcpEnvText: form.envText,
     mcpUrl: form.url,
     advancedOpen: form.advanced,
     mcpTransport: form.transport,
@@ -269,6 +281,7 @@ export default function useSettingsLogic({
     setMcpType: updateForm("type"),
     setMcpBuilder: updateForm("builder"),
     setMcpArgs: updateForm("args"),
+    setMcpEnvText: updateForm("envText"),
     setMcpUrl: updateForm("url"),
     setAdvancedOpen: (value) =>
       setForm((current) => ({

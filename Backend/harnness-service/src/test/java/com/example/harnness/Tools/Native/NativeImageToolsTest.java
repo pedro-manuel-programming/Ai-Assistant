@@ -33,7 +33,7 @@ class NativeImageToolsTest {
         var settings = mock(NativeToolService.class);
         when(settings.defaultModel(2L, "native_generate_image")).thenReturn("test/image");
         tools = new LlmExtender(new ImageService(new ImageFactory(env)), mock(FileStorageService.class),
-                new ObjectMapper(), settings);
+                new ObjectMapper(), settings, mock(SearxngSearchService.class), mock(WebFetchService.class));
     }
 
     @AfterEach
@@ -58,6 +58,15 @@ class NativeImageToolsTest {
                 {"data":[{"id":"test/image","architecture":{"output_modalities":["image"]}},{"id":"test/text"}]}
                 """);
         assertThat(tools.imageModelsTool().call("{}")).contains("test/image").doesNotContain("test/text");
+    }
+
+    @Test
+    void exposesConciseWebFetchToolDefinition() {
+        assertThat(tools.webFetchTool().getToolDefinition().name()).isEqualTo("native_web_fetch");
+        assertThat(tools.webFetchTool().getToolDefinition().description())
+                .contains("exact public HTTP(S) page")
+                .contains("format")
+                .contains("timeout");
     }
 
     @Test

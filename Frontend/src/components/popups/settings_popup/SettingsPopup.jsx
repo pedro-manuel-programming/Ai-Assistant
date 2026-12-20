@@ -5,6 +5,7 @@ import {
   LuSettings,
   LuUserRound,
   LuX,
+  LuBookOpen,
 } from "react-icons/lu";
 import UserSettingsPanel from "./settings/user_settings_panel/UserSettingsPanel.jsx";
 import UiSettingsPanel from "./settings/ui_settings_panel/UiSettingsPanel.jsx";
@@ -15,6 +16,7 @@ import SettingsHomePanel from "./settings/settings_home_panel/SettingsHomePanel.
 import useSettingsLogic from "./settings/use_settings_logic/useSettingsLogic.js";
 import SettingsNavigation from "./settings/settings_navigation/SettingsNavigation.jsx";
 import NativeToolsPanel from "./settings/native_tools_panel/NativeToolsPanel.jsx";
+import SkillsPanel from "./settings/skills_panel/SkillsPanel.jsx";
 
 export default function SettingsPopup({
   api,
@@ -42,6 +44,7 @@ export default function SettingsPopup({
     ["ui", "UI", "Appearance and theme", LuMonitor],
     ["tools", "Install MCP", "Install and manage MCP servers and tools", LuLayers3],
     ["native-tools", "Native-Tools", "Built-in tools available everywhere", LuSparkles],
+    ["skills", "Skills", "Reusable model instructions", LuBookOpen],
   ];
 
   return (
@@ -117,6 +120,7 @@ export default function SettingsPopup({
           {state.panel === "native-tools" && (
             <NativeToolsPanel api={api} localData={localData} tools={state.nativeTools} onSaveModel={state.updateNativeToolParameter} />
           )}
+          {state.panel === "skills" && <SkillsPanel api={api} userId={userId} profileSettingsId={profileSettingsId || userData.getDefaultLabId()} />}
         </SettingsNavigation>
       </section>
     </div>

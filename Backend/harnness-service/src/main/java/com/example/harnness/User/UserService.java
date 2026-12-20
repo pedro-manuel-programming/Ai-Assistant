@@ -16,9 +16,11 @@ import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class UserService {
 
     public static final String DEFAULT_PROFILE_NAME = "default";
@@ -75,6 +77,13 @@ public class UserService {
                 userId,
                 ignored -> new CopyOnWriteArrayList<>());
         subscribers.add(emitter);
+        log.info("Notification SSE subscriber connected: userId={}, subscribers={}", userId, subscribers.size());
+        try {
+            emitter.send(SseEmitter.event().name("notification-ready").data("connected"));
+        } catch (Exception exception) {
+            removeSubscriber(userId, emitter);
+            throw new IllegalStateException("Unable to initialize notification stream", exception);
+        }
 
         Runnable cleanup = () -> removeSubscriber(userId, emitter);
         emitter.onCompletion(cleanup);
@@ -114,6 +123,26 @@ public class UserService {
             }
         }
         return notificationId;
+    }
+
+    public void publishProgress(Long userId, int percent, String message) {
+        if (userId == null) return;
+        List<SseEmitter> subscribers = notificationSubscribers.get(userId);
+        log.info("Publishing notification progress: userId={}, percent={}, subscribers={}",
+                userId, percent, subscribers == null ? 0 : subscribers.size());
+        if (subscribers == null) return;
+        Map<String, Object> event = Map.of(
+                "notificationId", -userId,
+                "message", message,
+                "progress", true,
+                "progressPercent", percent);
+        for (SseEmitter emitter : subscribers) {
+            try {
+                emitter.send(SseEmitter.event().name("notification").data(event));
+            } catch (Exception exception) {
+                removeSubscriber(userId, emitter);
+            }
+        }
     }
 
     public void solveNotification(Long userId, Long notificationId, String solution) {

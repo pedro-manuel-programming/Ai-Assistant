@@ -6,12 +6,14 @@ import java.util.List;
 
 import com.example.harnness.Files.FileDto;
 import com.example.harnness.Files.FileStorageService;
+import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 import com.example.harnness.Models.Llm.Contracts.McpAppDto;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 public class McpAppContext {
     private final List<McpAppDto> apps = new ArrayList<>();
+    private final List<LlmMediaDto> media = new ArrayList<>();
     private final String user;
     private final Long userId;
     private final Long labId;
@@ -30,6 +32,22 @@ public class McpAppContext {
         McpAppDto stored = store(value, mcpName, toolName, toolInput, toolResult);
         synchronized (apps) {
             apps.add(stored);
+        }
+    }
+
+    public void addMedia(List<LlmMediaDto> values) {
+        if (values == null || values.isEmpty()) return;
+        synchronized (media) {
+            media.addAll(values);
+        }
+    }
+
+    public List<LlmMediaDto> takeMedia() {
+        synchronized (media) {
+            if (media.isEmpty()) return List.of();
+            List<LlmMediaDto> pending = new ArrayList<>(media);
+            media.clear();
+            return List.copyOf(pending);
         }
     }
 

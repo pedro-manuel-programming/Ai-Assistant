@@ -52,6 +52,19 @@ public class ModelCapabilityService {
         }
     }
 
+    public void validateTextOutput(String path, String model) {
+        String[] parts = path == null ? new String[0] : path.split("/", 2);
+        if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid LLM provider path: " + path);
+        }
+
+        Set<String> supported = modalities(loadModel(parts[0], parts[1], model), "output_modalities");
+        if (!supported.isEmpty() && !supported.contains("text")) {
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
+                    "Model '" + model + "' does not support text output");
+        }
+    }
+
     public boolean supportsTools(String path, String model) {
         try {
             String[] parts = path == null ? new String[0] : path.split("/", 2);

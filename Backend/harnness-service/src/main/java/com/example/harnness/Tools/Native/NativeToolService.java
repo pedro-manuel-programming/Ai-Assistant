@@ -19,6 +19,10 @@ public class NativeToolService {
     private static final String IMAGE_MODELS_TOOL = "native_list_image_models";
     private static final String MATH_TOOL = "native_render_math";
     private static final String MCP_APP_TOOL = "native_read_mcp_app";
+    private static final String SEARCH_TOOL = "native_search_web";
+    private static final String FETCH_TOOL = "native_web_fetch";
+    private static final String LIST_TOOLS_TOOL = "native_list_tools";
+    private static final String LOAD_TOOLS_TOOL = "native_load_tools";
 
     private final NativeToolRepo nativeToolRepo;
 
@@ -32,7 +36,23 @@ public class NativeToolService {
                 .orElseGet(() -> createMathTool(profile));
         NativeTool appTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), MCP_APP_TOOL)
                 .orElseGet(() -> createMcpAppTool(profile));
-        return List.of(toDto(imageTool), toDto(modelsTool), toDto(mathTool), toDto(appTool));
+        NativeTool searchTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), SEARCH_TOOL)
+                .orElseGet(() -> createSearchTool(profile));
+        ensureParameter(searchTool, "limit");
+        ensureParameter(searchTool, "timeRange");
+        NativeTool fetchTool = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), FETCH_TOOL)
+                .orElseGet(() -> createFetchTool(profile));
+        removeParameter(fetchTool, "focus");
+        removeParameter(fetchTool, "maxCharacters");
+        ensureParameter(fetchTool, "responseMode");
+        ensureParameter(fetchTool, "format");
+        ensureParameter(fetchTool, "timeout");
+        NativeTool listTools = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), LIST_TOOLS_TOOL)
+                .orElseGet(() -> createListToolsTool(profile));
+        NativeTool loadTools = nativeToolRepo.findByProfileSettings_IdAndName(profile.getId(), LOAD_TOOLS_TOOL)
+                .orElseGet(() -> createLoadToolsTool(profile));
+        return List.of(toDto(imageTool), toDto(modelsTool), toDto(mathTool), toDto(appTool),
+                toDto(searchTool), toDto(fetchTool), toDto(listTools), toDto(loadTools));
     }
 
     @Transactional(readOnly = true)
@@ -108,12 +128,69 @@ public class NativeToolService {
         return nativeToolRepo.save(tool);
     }
 
+    private NativeTool createListToolsTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(LIST_TOOLS_TOOL);
+        tool.setDescription("List MCP tools available in the current lab.");
+        tool.setProfileSettings(profile);
+        return nativeToolRepo.save(tool);
+    }
+
+    private NativeTool createSearchTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(SEARCH_TOOL);
+        tool.setDescription("Search the web through the configured SearXNG instance.");
+        tool.setProfileSettings(profile);
+        tool.getParameters().add(parameter(tool, "query"));
+        tool.getParameters().add(parameter(tool, "categories"));
+        tool.getParameters().add(parameter(tool, "language"));
+        tool.getParameters().add(parameter(tool, "page"));
+        tool.getParameters().add(parameter(tool, "limit"));
+        tool.getParameters().add(parameter(tool, "timeRange"));
+        tool.getParameters().add(parameter(tool, "rss"));
+        return nativeToolRepo.save(tool);
+    }
+
+    private NativeTool createLoadToolsTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(LOAD_TOOLS_TOOL);
+        tool.setDescription("Load MCP tools for use on the next model step.");
+        tool.setProfileSettings(profile);
+        tool.getParameters().add(parameter(tool, "toolNames"));
+        return nativeToolRepo.save(tool);
+    }
+
+    private NativeTool createFetchTool(ProfileSettings profile) {
+        NativeTool tool = new NativeTool();
+        tool.setName(FETCH_TOOL);
+        tool.setDescription("Fetch one public URL and return concise, clean page text for the model.");
+        tool.setProfileSettings(profile);
+        tool.getParameters().add(parameter(tool, "url"));
+        tool.getParameters().add(parameter(tool, "responseMode"));
+        tool.getParameters().add(parameter(tool, "format"));
+        tool.getParameters().add(parameter(tool, "timeout"));
+        return nativeToolRepo.save(tool);
+    }
+
     private NativeToolParameter parameter(NativeTool tool, String name) {
         NativeToolParameter parameter = new NativeToolParameter();
         parameter.setName(name);
         parameter.setValue("");
         parameter.setNativeTool(tool);
         return parameter;
+    }
+
+    private void ensureParameter(NativeTool tool, String name) {
+        if (tool.getParameters().stream().noneMatch(parameter -> name.equalsIgnoreCase(parameter.getName()))) {
+            tool.getParameters().add(parameter(tool, name));
+            nativeToolRepo.save(tool);
+        }
+    }
+
+    private void removeParameter(NativeTool tool, String name) {
+        if (tool.getParameters().removeIf(parameter -> name.equalsIgnoreCase(parameter.getName()))) {
+            nativeToolRepo.save(tool);
+        }
     }
 
     private NativeToolDto toDto(NativeTool tool) {

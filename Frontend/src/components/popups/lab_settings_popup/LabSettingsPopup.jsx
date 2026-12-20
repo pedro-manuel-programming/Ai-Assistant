@@ -5,12 +5,14 @@ import {
   LuSlidersHorizontal,
   LuSparkles,
   LuX,
+  LuBookOpen,
 } from "react-icons/lu";
 import McpSettingsPanel from "../settings_popup/settings/mcp_settings_panel/McpSettingsPanel.jsx";
 import SettingsNavigation from "../settings_popup/settings/settings_navigation/SettingsNavigation.jsx";
 import useSettingsLogic from "../settings_popup/settings/use_settings_logic/useSettingsLogic.js";
 import ModelPicker from "../../input/model_picker/ModelPicker.jsx";
 import NativeToolsPanel from "../settings_popup/settings/native_tools_panel/NativeToolsPanel.jsx";
+import SkillsPanel from "../settings_popup/settings/skills_panel/SkillsPanel.jsx";
 
 const displayLabName = (name) =>
   name ? name.charAt(0).toUpperCase() + name.slice(1) : "Lab settings";
@@ -42,8 +44,16 @@ export default function LabSettingsPopup({
   const [defaultToolDecisionPruning, setDefaultToolDecisionPruning] = useState(
     lab.defaultToolDecisionPruning === true,
   );
-  const [defaultContextDecisionModel, setDefaultContextDecisionModel] = useState(lab.defaultContextDecisionModel || "typesafe/jev-1.14");
-  const [defaultToolDecisionModel, setDefaultToolDecisionModel] = useState(lab.defaultToolDecisionModel || "typesafe/jev-1.14");
+  const [defaultSkillDecisionPruning, setDefaultSkillDecisionPruning] = useState(
+    lab.defaultSkillDecisionPruning === true,
+  );
+  const [defaultDecisionModel, setDefaultDecisionModel] = useState(
+    lab.defaultToolDecisionModel || lab.defaultContextDecisionModel || "typesafe/jev-1.14",
+  );
+  const [defaultDecisionThreshold, setDefaultDecisionThreshold] = useState(
+    Number(lab.defaultDecisionThreshold ?? 0.5),
+  );
+  const [defaultSkillDecisionModel, setDefaultSkillDecisionModel] = useState(lab.defaultSkillDecisionModel || "typesafe/jev-1.14");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const state = useSettingsLogic({
@@ -86,6 +96,12 @@ export default function LabSettingsPopup({
       description: "Built-in tools available everywhere",
       Icon: LuSparkles,
     },
+    {
+      value: "skills",
+      label: "Skills",
+      description: "Reusable model instructions",
+      Icon: LuBookOpen,
+    },
   ];
 
   const save = async (event) => {
@@ -101,8 +117,11 @@ export default function LabSettingsPopup({
         chat_name_nominator: chatNameNominator.trim() || null,
         default_context_decision_pruning: defaultContextDecisionPruning,
         default_tool_decision_pruning: defaultToolDecisionPruning,
-        default_context_decision_model: defaultContextDecisionModel,
-        default_tool_decision_model: defaultToolDecisionModel,
+        default_skill_decision_pruning: defaultSkillDecisionPruning,
+         default_context_decision_model: defaultDecisionModel,
+         default_tool_decision_model: defaultDecisionModel,
+         default_decision_threshold: defaultDecisionThreshold,
+        default_skill_decision_model: defaultSkillDecisionModel,
       });
       onSave(updated);
       onClose();
@@ -267,18 +286,36 @@ export default function LabSettingsPopup({
                   <input type="checkbox" checked={defaultContextDecisionPruning} onChange={(event) => setDefaultContextDecisionPruning(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
                   <span><span className="block font-medium">Prune chat context by default</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Use the Decisions model to select relevant history for new chats.</span></span>
                 </label>
-                <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
-                  Context pruning decision model
-                  <ModelPicker api={api} localData={localData} value={defaultContextDecisionModel} onChange={setDefaultContextDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
-                </label>
-                <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
-                  Tool pruning decision model
-                  <ModelPicker api={api} localData={localData} value={defaultToolDecisionModel} onChange={setDefaultToolDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
-                </label>
-                <label className="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                 <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+                   Decisions model
+                   <ModelPicker api={api} localData={localData} value={defaultDecisionModel} onChange={setDefaultDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
+                   <span className="text-xs font-normal text-[var(--color-text-muted)]">Used for combined tool and chat-context pruning.</span>
+                 </label>
+                 <label className="grid gap-2 text-xs font-semibold text-[var(--color-text-muted)]">
+                   Decision threshold: {Math.round(defaultDecisionThreshold * 100)}%
+                   <input
+                     type="range"
+                     min="0.5"
+                     max="0.95"
+                     step="0.01"
+                     value={defaultDecisionThreshold}
+                     onChange={(event) => setDefaultDecisionThreshold(Number(event.target.value))}
+                     className="accent-[var(--color-accent)]"
+                   />
+                   <span className="text-xs font-normal text-[var(--color-text-muted)]">Higher values require more confidence before selecting a tool or history block.</span>
+                 </label>
+                 <label className="grid gap-1.5 text-xs font-semibold text-[var(--color-text-muted)]">
+                   Skill pruning decision model
+                   <ModelPicker api={api} localData={localData} value={defaultSkillDecisionModel} onChange={setDefaultSkillDecisionModel} onError={setError} listModels={api.decisions.listModels} variant="wide" />
+                 </label>
+                 <label className="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
                   <input type="checkbox" checked={defaultToolDecisionPruning} onChange={(event) => setDefaultToolDecisionPruning(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
                   <span><span className="block font-medium">Prune tools by default</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Give new chats only tools relevant to each question.</span></span>
-                </label>
+                 </label>
+                 <label className="flex items-start gap-3 rounded-lg border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                   <input type="checkbox" checked={defaultSkillDecisionPruning} onChange={(event) => setDefaultSkillDecisionPruning(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                   <span><span className="block font-medium">Prune skills by default</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Give new chats only skills relevant to each question.</span></span>
+                 </label>
                 {error && <p className="text-sm text-[var(--color-danger)]">{error}</p>}
                 <div className="flex justify-end"><button type="submit" disabled={saving} className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm text-white">{saving ? "Saving..." : "Save changes"}</button></div>
               </form>
@@ -330,6 +367,7 @@ export default function LabSettingsPopup({
             {state.panel === "native-tools" && (
               <NativeToolsPanel api={api} localData={localData} tools={state.nativeTools} onSaveModel={state.updateNativeToolParameter} />
             )}
+            {state.panel === "skills" && <SkillsPanel api={api} userId={userId} profileSettingsId={lab.id} />}
             {state.panel === "tools" && (
                 <McpSettingsPanel
                   {...state}

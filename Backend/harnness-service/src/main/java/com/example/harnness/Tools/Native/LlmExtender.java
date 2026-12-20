@@ -16,6 +16,8 @@ import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 import com.example.harnness.Models.Llm.Contracts.LlmOptions;
 import com.example.harnness.Models.Llm.Contracts.LlmResponse;
 import com.example.harnness.Models.Llm.Contracts.McpAppDto;
+import com.example.harnness.Models.Llm.DynamicToolSession;
+import com.example.harnness.Models.Llm.ToolResultStore;
 import com.example.harnness.Tools.Mcp.McpAppContext;
 import uk.ac.ed.ph.snuggletex.SnuggleEngine;
 import uk.ac.ed.ph.snuggletex.SnuggleInput;
@@ -24,20 +26,28 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class LlmExtender {
 
     private final ImageService imageService;
     private final FileStorageService fileStorageService;
     private final ObjectMapper objectMapper;
     private final NativeToolService nativeToolService;
+    private final SearxngSearchService searxngSearchService;
+    private final WebFetchService webFetchService;
     private final SnuggleEngine snuggleEngine = new SnuggleEngine();
 
     public ToolCallback imageGenerationTool(Long userId, Long profileSettingsId) {
+        return imageGenerationTool(userId, profileSettingsId, null);
+    }
+
+    public ToolCallback imageGenerationTool(Long userId, Long profileSettingsId, McpAppContext appContext) {
         return FunctionToolCallback.builder("native_generate_image",
-                        (ImageRequest request) -> generateImage(userId, profileSettingsId, request))
+                        (ImageRequest request) -> generateImage(userId, profileSettingsId, request, appContext))
                 .description("Generate an image for the user. Use the requested model, or use model 'default' to use the lab's configured default model. Return the generated resource URL.")
                 .inputType(ImageRequest.class)
                 .build();
@@ -66,11 +76,75 @@ public class LlmExtender {
                 .build();
     }
 
+    public ToolCallback searxngSearchTool() {
+        return searxngSearchTool(null);
+    }
+
+    public ToolCallback searxngSearchTool(String modelCallId) {
+        return FunctionToolCallback.builder("native_search_web",
+                        (SearxngSearchService.SearchRequest request) -> searxngSearchService.search(request, modelCallId))
+                .description("Search current information. Set categories (for example news), language, page, limit (minimum 20, maximum 100), timeRange (day/week/month/year), optional comma-separated engines, safeSearch (0-2), and rss (true to use SearXNG RSS output, false for JSON search). RSS mode provides feed-style publication dates. The search automatically fetches additional pages, removes duplicate URLs across this model request, and fills the requested number with valid results when available.")
+                .inputType(SearxngSearchService.SearchRequest.class)
+                .build();
+    }
+
+    public ToolCallback webFetchTool() {
+        return FunctionToolCallback.builder("native_web_fetch",
+                        (WebFetchService.WebFetchRequest request) -> webFetchService.fetch(request))
+                .description("Internet research: use webfetch to search Google by fetching https://www.google.com/search?q=your+search+query, then review the returned content. You MUST fetch the most relevant links from the results and read their contents thoroughly instead of relying on search-result summaries. Follow relevant links found in fetched pages and recursively fetch them until you have enough information. Parameters: url is the exact public HTTP(S) page to fetch; responseMode=ai (default) runs the page through Crawl4AI and BM25 for a concise model-ready response, while responseMode=raw returns the document directly; format=text returns cleaned readable text, format=html returns raw HTML, and format=json returns raw JSON; timeout is the network timeout in seconds from 1 to 60, default 15. Text responses are capped at 12000 characters.")
+                .inputType(WebFetchService.WebFetchRequest.class)
+                .build();
+    }
+
+    public ToolCallback listToolsTool(DynamicToolSession session) {
+        return FunctionToolCallback.builder("native_list_tools", (Void ignored) -> serialize(session.list()))
+                .description("List MCP tools available in the current lab. Returns only each exact tool name, description, and whether it is loaded. Use native_load_tools with exact names before calling an MCP tool.")
+                .inputType(Void.class)
+                .build();
+    }
+
+    public ToolCallback loadToolsTool(DynamicToolSession session) {
+        return FunctionToolCallback.builder("native_load_tools",
+                        (LoadToolsRequest request) -> serialize(session.load(request == null ? null : request.toolNames())))
+                .description("Load one or more MCP tools by exact name. Loaded tools become available on the next model step. Call native_list_tools first when the exact names are unknown.")
+                .inputType(LoadToolsRequest.class)
+                .build();
+    }
+
+    public ToolCallback getToolResultTool(ToolResultStore resultStore) {
+        return FunctionToolCallback.builder("native_get_tool_result",
+                        (ToolResultRequest request) -> getToolResult(resultStore, request))
+                .description("Retrieve an earlier tool response by its short reference ID when a prior tool result was compacted. Provide the exact ID from the tool-result-reference. Use this only when the earlier result is needed again.")
+                .inputType(ToolResultRequest.class)
+                .build();
+    }
+
+    private String getToolResult(ToolResultStore resultStore, ToolResultRequest request) {
+        if (request == null || request.id() == null || request.id().isBlank()) {
+            throw new IllegalArgumentException("A tool result reference ID is required");
+        }
+        String result = resultStore.get(request.id());
+        if (result == null) {
+            log.warn("Tool result reference miss id={}", request.id());
+            throw new IllegalArgumentException("Tool result reference not found or expired");
+        }
+        log.info("Tool result reference hit id={} characters={}", request.id(), result.length());
+        return result;
+    }
+
     private String listImageModels() {
         try {
             return objectMapper.writeValueAsString(imageService.listModels("open-ai/open_router"));
         } catch (JacksonException exception) {
             throw new IllegalStateException("Unable to serialize image models", exception);
+        }
+    }
+
+    private String serialize(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (JacksonException exception) {
+            throw new IllegalStateException("Unable to serialize native tool response", exception);
         }
     }
 
@@ -86,11 +160,15 @@ public class LlmExtender {
     }
 
     public List<NativeToolDto> listTools(Long userId, Long profileSettingsId) {
+        DynamicToolSession session = new DynamicToolSession(List.of());
         return List.of(
                         imageGenerationTool(userId, profileSettingsId).getToolDefinition(),
                         imageModelsTool().getToolDefinition(),
                         mathRenderingTool(null).getToolDefinition(),
-                        mcpAppMetadataTool(null).getToolDefinition())
+                        mcpAppMetadataTool(null).getToolDefinition(),
+                        webFetchTool().getToolDefinition(),
+                        listToolsTool(session).getToolDefinition(),
+                        loadToolsTool(session).getToolDefinition())
                 .stream()
                 .map(definition -> new NativeToolDto(definition.name(), definition.description()))
                 .toList();
@@ -132,7 +210,7 @@ public class LlmExtender {
                 + html + "</body></html>";
     }
 
-    private String generateImage(Long userId, Long profileSettingsId, ImageRequest request) {
+    private String generateImage(Long userId, Long profileSettingsId, ImageRequest request, McpAppContext appContext) {
         if (request == null || request.prompt() == null || request.prompt().isBlank()) {
             throw new IllegalArgumentException("An image prompt is required");
         }
@@ -159,6 +237,7 @@ public class LlmExtender {
         List<LlmMediaDto> media = response.getMedia().stream()
                 .map(item -> persist(userId, profileSettingsId, item))
                 .toList();
+        if (appContext != null) appContext.addMedia(media);
         try {
             return objectMapper.writeValueAsString(media);
         } catch (JacksonException exception) {
@@ -182,6 +261,8 @@ public class LlmExtender {
         return new LlmMediaDto(contentType, null, file.downloaderUrl(), file.name());
     }
 
+    public record LoadToolsRequest(List<String> toolNames) {}
+
     public record ImageRequest(String prompt, String model) {
     }
 
@@ -189,5 +270,8 @@ public class LlmExtender {
     }
 
     public record McpAppFileRequest(String fileName) {
+    }
+
+    public record ToolResultRequest(String id) {
     }
 }

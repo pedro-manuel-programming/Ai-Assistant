@@ -31,6 +31,7 @@ export default function ChatList({ api, userData, localData }) {
   const [pruningChat, setPruningChat] = useState(null);
   const [pruningContext, setPruningContext] = useState(false);
   const [pruningTools, setPruningTools] = useState(false);
+  const [pruningSkills, setPruningSkills] = useState(false);
 
   useEffect(() => {
     if (menuChatId === null) return undefined;
@@ -151,12 +152,12 @@ export default function ChatList({ api, userData, localData }) {
     <div
       key={chat.id}
       style={{ animationDelay: `${index * 30}ms` }}
-      className={`group relative flex items-center animate-[listIn_220ms_ease-out_both] rounded-lg border-l-2 transition-all duration-200 ${currentChat?.id === chat.id ? "border-transparent bg-[var(--color-surface-elevated)] text-[var(--color-text)]" : "border-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"}`}
+      className={`group relative flex min-w-0 w-full items-center overflow-hidden animate-[listIn_220ms_ease-out_both] rounded-lg border-l-2 transition-all duration-200 ${currentChat?.id === chat.id ? "border-transparent bg-[var(--color-surface-elevated)] text-[var(--color-text)]" : "border-transparent text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)]"}`}
     >
       <button
         type="button"
         onClick={() => selectChat(chat)}
-        className={`min-w-0 flex-1 py-2 pl-0 pr-1 text-left hover:text-[var(--color-text)] ${chat.naming ? "animate-pulse text-[var(--color-accent)]" : ""}`}
+        className={`min-w-0 w-0 flex-1 overflow-hidden py-2 pl-0 pr-1 text-left hover:text-[var(--color-text)] ${chat.naming ? "animate-pulse text-[var(--color-accent)]" : ""}`}
         aria-label={chat.naming ? `Naming ${chat.name}` : chat.name}
       >
         <span className="block truncate">{chat.name}</span>
@@ -233,7 +234,8 @@ export default function ChatList({ api, userData, localData }) {
                 onClick={() => {
                   setPruningChat(chat);
                   setPruningContext(chat.contextDecisionPruning === true);
-                  setPruningTools(chat.toolDecisionPruning === true);
+                   setPruningTools(chat.toolDecisionPruning === true);
+                   setPruningSkills(chat.skillDecisionPruning === true);
                   setMenuChatId(null);
                   setMenuPosition(null);
                 }}
@@ -251,7 +253,7 @@ export default function ChatList({ api, userData, localData }) {
   );
 
   return (
-    <section ref={listRef} className="chat-list grid gap-2 pl-2 pr-0">
+    <section ref={listRef} className="chat-list grid min-w-0 w-full gap-2 overflow-hidden pl-2 pr-0">
       {!currentLab && <p className="empty-state">Select a lab first.</p>}
       {currentLab && pinnedChats.length > 0 && (
         <>
@@ -371,13 +373,13 @@ export default function ChatList({ api, userData, localData }) {
               title="Chat settings"
               subtitle={pruningChat.name}
               activePath="pruning"
-              items={[{ value: "pruning", label: "Pruning", description: "Context and tools", Icon: LuSlidersHorizontal }]}
+               items={[{ value: "pruning", label: "Pruning", description: "Context, tools, and skills", Icon: LuSlidersHorizontal }]}
             >
               <div className="grid gap-5">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-accent)]">Chat settings</p>
                   <h2 className="mt-1 text-2xl font-semibold text-[var(--color-text)]">Pruning</h2>
-                  <p className="mt-2 text-sm text-[var(--color-text-muted)]">Choose which decision-based optimizations this chat uses.</p>
+                   <p className="mt-2 text-sm text-[var(--color-text-muted)]">Choose which decision-based optimizations this chat uses.</p>
                 </div>
                 <div className="grid gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-4">
                   <label className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
@@ -385,12 +387,16 @@ export default function ChatList({ api, userData, localData }) {
                     <span><span className="block font-medium">Prune conversation context</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Keep only relevant history blocks.</span></span>
                   </label>
                   <label className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
+                    <input type="checkbox" checked={pruningSkills} onChange={(event) => setPruningSkills(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
+                    <span><span className="block font-medium">Prune skills</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Provide only skills relevant to the question.</span></span>
+                  </label>
+                  <label className="flex items-start gap-3 rounded-xl border border-[var(--color-border)] p-3 text-sm text-[var(--color-text)]">
                     <input type="checkbox" checked={pruningTools} onChange={(event) => setPruningTools(event.target.checked)} className="mt-0.5 accent-[var(--color-accent)]" />
                     <span><span className="block font-medium">Prune available tools</span><span className="mt-1 block text-xs text-[var(--color-text-muted)]">Provide only tools relevant to the question.</span></span>
                   </label>
                 </div>
                 <div className="flex justify-end">
-                  <button type="button" onClick={async () => { await updateChat(pruningChat, { contextDecisionPruning: pruningContext, toolDecisionPruning: pruningTools }); setPruningChat(null); }} className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm text-[var(--color-on-accent)]">Save changes</button>
+                   <button type="button" onClick={async () => { await updateChat(pruningChat, { contextDecisionPruning: pruningContext, toolDecisionPruning: pruningTools, skillDecisionPruning: pruningSkills }); setPruningChat(null); }} className="rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm text-[var(--color-on-accent)]">Save changes</button>
                 </div>
               </div>
             </SettingsNavigation>

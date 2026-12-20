@@ -4,7 +4,7 @@ export default function ChatImage({ api, src, alt, title }) {
   const [image, setImage] = useState(null);
   const base = new URL(api.client.baseUrl);
   const url = src && URL.canParse(src, base) ? new URL(src, base) : null;
-  const path = url?.origin === base.origin && /^\/users\/\d+\/profile-settings\/\d+\/files\/[^/]+$/.test(url.pathname)
+  const path = url && /^\/users\/\d+\/profile-settings\/\d+\/files\/[^/]+$/.test(url.pathname)
     ? url.pathname
     : null;
 

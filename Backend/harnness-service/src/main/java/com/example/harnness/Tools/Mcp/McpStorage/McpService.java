@@ -19,6 +19,7 @@ import com.example.harnness.Tools.Mcp.Contracts.RemoteMcpInputDto;
 import com.example.harnness.Tools.Mcp.McpStorage.Tools.McpTool;
 import com.example.harnness.Tools.Mcp.McpStorage.Tools.McpToolService;
 import com.example.harnness.Tools.Mcp.McpStorage.enums.McpEnvironment;
+import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
 
 import lombok.RequiredArgsConstructor;
 
@@ -44,6 +45,7 @@ public class McpService {
         Map<String, Object> arguments = new HashMap<>();
         arguments.put("builder", input.getBuilder());
         arguments.put("args", input.getArgs());
+        if (input.getEnv() != null && !input.getEnv().isEmpty()) arguments.put("env", input.getEnv());
 
         Mcp existing = profile.getMcps().stream()
                 .filter(mcp -> input.getName().equals(mcp.getName()))
@@ -64,6 +66,47 @@ public class McpService {
         mcp.setEnvironment(McpEnvironment.LOCAL);
         profile.getMcps().add(mcp);
         profileSettingsRepo.save(profile);
+    }
+
+    @Transactional
+    public void ensureDefaultSearxng(String email, String builder, String args, String url) {
+        User user = userRepo.findByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + email));
+        ProfileSettings profile = profileSettingsRepo
+                .findByUser_IdAndNameIgnoreCase(user.getId(), UserService.DEFAULT_PROFILE_NAME)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Default profile not found"));
+        Map<String, Object> arguments = new HashMap<>();
+        arguments.put("builder", builder);
+        arguments.put("args", args);
+        arguments.put("env", Map.of("SEARXNG_URL", url));
+        Mcp mcp = profile.getMcps().stream()
+                .filter(candidate -> "searxng".equalsIgnoreCase(candidate.getName()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Mcp created = new Mcp();
+                    created.setName("searxng");
+                    profile.getMcps().add(created);
+                    return created;
+                });
+        mcp.setType("local");
+        mcp.setArguments(arguments);
+        mcp.setLoadPolicy(McpLoadPolicy.EAGER);
+        mcp.setEnabled(true);
+        mcp.setEnvironment(McpEnvironment.LOCAL);
+        profileSettingsRepo.save(profile);
+    }
+
+    @Transactional
+    public int removeDefaultSearxng() {
+        int removed = 0;
+        for (ProfileSettings profile : profileSettingsRepo.findAll()) {
+            boolean changed = profile.getMcps().removeIf(mcp -> "searxng".equalsIgnoreCase(mcp.getName()));
+            if (changed) {
+                removed++;
+                profileSettingsRepo.save(profile);
+            }
+        }
+        return removed;
     }
 
     @Transactional

@@ -11,6 +11,7 @@ export default function McpRegistrationPanel({
     mcpType,
     mcpBuilder,
     mcpArgs,
+    mcpEnvText,
     mcpUrl,
     advancedOpen,
     mcpTransport,
@@ -66,13 +67,18 @@ export default function McpRegistrationPanel({
         <>
           <label className="grid gap-1 text-xs text-[var(--color-text-muted)]">
             Builder
-            <input
+            <select
               required
               value={mcpBuilder}
               onChange={(event) => setters.setMcpBuilder(event.target.value)}
               className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
-              placeholder="npx"
-            />
+            >
+              <option value="npx">npx</option>
+              <option value="npm">npm</option>
+              <option value="python">Python</option>
+              <option value="cargo">Cargo</option>
+              <option value="go">Go</option>
+            </select>
           </label>
           <label className="grid gap-1 text-xs text-[var(--color-text-muted)]">
             Arguments
@@ -81,8 +87,19 @@ export default function McpRegistrationPanel({
               value={mcpArgs}
               onChange={(event) => setters.setMcpArgs(event.target.value)}
               className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm text-[var(--color-text)]"
-              placeholder="-y @modelcontextprotocol/server-filesystem /tmp"
+              placeholder={mcpBuilder.startsWith("npx") ? "-y @modelcontextprotocol/server-filesystem /tmp" : "Arguments passed to the selected builder"}
             />
+          </label>
+          <label className="grid gap-1 text-xs text-[var(--color-text-muted)]">
+            Environment variables
+            <textarea
+              value={mcpEnvText}
+              onChange={(event) => setters.setMcpEnvText(event.target.value)}
+              rows={4}
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 font-mono text-sm text-[var(--color-text)]"
+              placeholder={'SEARXNG_URL=https://search.example.com\nAPI_KEY=secret'}
+            />
+            <span className="text-[11px] text-[var(--color-text-muted)]">One KEY=VALUE pair per line. Values are stored with the MCP configuration.</span>
           </label>
         </>
       )}
