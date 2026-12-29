@@ -1,5 +1,6 @@
 package com.example.harnness.Tools.Native;
 
+import com.example.harnness.GlobalSettings.GlobalSettingService.SearchPolicy;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -8,14 +9,10 @@ import java.time.Duration;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.stereotype.Service;
-
-import com.example.harnness.GlobalSettings.GlobalSettingService.SearchPolicy;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -30,11 +27,7 @@ public class Crawl4aiSearchService {
     private final ObjectMapper objectMapper;
 
     public String rank(
-            String requestId,
-            String query,
-            String searchResponse,
-            int requestedResults,
-            SearchPolicy policy) {
+            String requestId, String query, String searchResponse, int requestedResults, SearchPolicy policy) {
         Path directory = null;
         Process process = null;
         boolean acquired = false;
@@ -75,7 +68,9 @@ public class Crawl4aiSearchService {
             if (diagnostics != null) log.info("Search {} diagnostics: {}", requestId, diagnostics);
             if (result instanceof ObjectNode objectResult) objectResult.remove("_diagnostics");
             return objectMapper.writeValueAsString(result);
-        } catch (IOException | java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException exception) {
+        } catch (IOException
+                | java.util.concurrent.ExecutionException
+                | java.util.concurrent.TimeoutException exception) {
             throw new IllegalStateException("Unable to run Crawl4AI search", exception);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -85,11 +80,12 @@ public class Crawl4aiSearchService {
             if (acquired) CAPACITY.release();
             if (directory != null) {
                 try (var paths = Files.walk(directory)) {
-                    paths
-                            .sorted(java.util.Comparator.reverseOrder())
-                            .forEach(path -> {
-                                try { Files.deleteIfExists(path); } catch (IOException ignored) { }
-                            });
+                    paths.sorted(java.util.Comparator.reverseOrder()).forEach(path -> {
+                        try {
+                            Files.deleteIfExists(path);
+                        } catch (IOException ignored) {
+                        }
+                    });
                 } catch (IOException ignored) {
                 }
             }

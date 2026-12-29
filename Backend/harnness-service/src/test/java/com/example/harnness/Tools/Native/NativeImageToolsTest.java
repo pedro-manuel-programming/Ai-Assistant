@@ -4,36 +4,42 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.Files.FileStorageService;
+import com.example.harnness.Models.Images.ImageFactory;
+import com.example.harnness.Models.Images.ImageService;
+import com.example.harnness.Models.Llm.credentials.LlmProviderCredentialService;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
-
-import com.example.harnness.Files.FileStorageService;
-import com.example.harnness.Models.Images.ImageFactory;
-import com.example.harnness.Models.Images.ImageService;
-import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.ObjectMapper;
 
 class NativeImageToolsTest {
     private HttpServer server;
-    private LlmExtender tools;
+    private ImageGenerationTools tools;
 
     @BeforeEach
     void setUp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.start();
         var env = new MockEnvironment()
-                .withProperty("open_router.base_url", "http://127.0.0.1:" + server.getAddress().getPort() + "/v1")
+                .withProperty(
+                        "open_router.base_url",
+                        "http://127.0.0.1:" + server.getAddress().getPort() + "/v1")
                 .withProperty("open_router.api_key", "test");
         var settings = mock(NativeToolService.class);
         when(settings.defaultModel(2L, "native_generate_image")).thenReturn("test/image");
-        tools = new LlmExtender(new ImageService(new ImageFactory(env)), mock(FileStorageService.class),
-                new ObjectMapper(), settings, mock(SearxngSearchService.class), mock(WebFetchService.class));
+        var credentials = mock(LlmProviderCredentialService.class);
+        when(credentials.resolveApiKey(null, "open_router")).thenReturn("test");
+        tools = new ImageGenerationTools(
+                new ImageService(new ImageFactory(credentials, env)),
+                mock(FileStorageService.class),
+                new ObjectMapper(),
+                settings);
     }
 
     @AfterEach
@@ -54,28 +60,27 @@ class NativeImageToolsTest {
 
     @Test
     void listsImageModels() {
-        respond("/v1/models", """
+        respond(
+                "/v1/models",
+                """
                 {"data":[{"id":"test/image","architecture":{"output_modalities":["image"]}},{"id":"test/text"}]}
                 """);
-        assertThat(tools.imageModelsTool().call("{}")).contains("test/image").doesNotContain("test/text");
-    }
-
-    @Test
-    void exposesConciseWebFetchToolDefinition() {
-        assertThat(tools.webFetchTool().getToolDefinition().name()).isEqualTo("native_web_fetch");
-        assertThat(tools.webFetchTool().getToolDefinition().description())
-                .contains("exact public HTTP(S) page")
-                .contains("format")
-                .contains("timeout");
+        assertThat(tools.imageModelsTool(null).call("{}"))
+                .contains("test/image")
+                .doesNotContain("test/text");
     }
 
     @Test
     void returnsGeneratedImageUrl() {
-        respond("/v1/images", """
+        respond(
+                "/v1/images",
+                """
                 {"data":[{"url":"https://example.org/circle.png"}]}
                 """);
-        assertThat(tools.imageGenerationTool(1L, 2L).call("""
+        assertThat(tools.imageGenerationTool(1L, 2L, null)
+                        .call("""
                 {"model":"default","prompt":"A blue circle"}
-                """)).contains("https://example.org/circle.png");
+                """))
+                .contains("https://example.org/circle.png");
     }
 }

@@ -1,22 +1,19 @@
 package com.example.harnness.User;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.Tools.Mcp.McpPool;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ConcurrentHashMap;
-
+import java.util.concurrent.CopyOnWriteArrayList;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.Tools.Mcp.McpPool;
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +37,9 @@ public class UserService {
     }
 
     private void ensureDefaultProfile(User user) {
-        if (profileSettingsRepo.findByUser_IdAndNameIgnoreCase(user.getId(), DEFAULT_PROFILE_NAME).isEmpty()) {
+        if (profileSettingsRepo
+                .findByUser_IdAndNameIgnoreCase(user.getId(), DEFAULT_PROFILE_NAME)
+                .isEmpty()) {
             ProfileSettings profileSettings = new ProfileSettings();
             profileSettings.setName(DEFAULT_PROFILE_NAME);
             profileSettings.setDescription("Default profile");
@@ -56,26 +55,23 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public User findById(Long id) {
-        return userRepo.findById(id)
-                .orElseThrow(() -> notFound(id));
+        return userRepo.findById(id).orElseThrow(() -> notFound(id));
     }
 
     @Transactional(readOnly = true)
     public Long findIdByEmail(String email) {
         return userRepo.findByEmail(email)
                 .map(User::getId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found with email: " + email));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found with email: " + email));
     }
 
     public SseEmitter subscribeToNotifications(Long userId) {
         findById(userId);
 
         SseEmitter emitter = new SseEmitter(0L);
-        List<SseEmitter> subscribers = notificationSubscribers.computeIfAbsent(
-                userId,
-                ignored -> new CopyOnWriteArrayList<>());
+        List<SseEmitter> subscribers =
+                notificationSubscribers.computeIfAbsent(userId, ignored -> new CopyOnWriteArrayList<>());
         subscribers.add(emitter);
         log.info("Notification SSE subscriber connected: userId={}, subscribers={}", userId, subscribers.size());
         try {
@@ -111,13 +107,27 @@ public class UserService {
                 event.put("notificationId", notificationId);
                 event.put("message", message);
                 if (message.contains("question-options")) {
-                    event.put("options", List.of(
-                            Map.of("label", "Allow", "method", "POST", "url", "/users/" + userId + "/notifications/" + notificationId + "/solve?solution=allow"),
-                            Map.of("label", "Deny", "method", "POST", "url", "/users/" + userId + "/notifications/" + notificationId + "/solve?solution=deny")));
+                    event.put(
+                            "options",
+                            List.of(
+                                    Map.of(
+                                            "label",
+                                            "Allow",
+                                            "method",
+                                            "POST",
+                                            "url",
+                                            "/users/" + userId + "/notifications/" + notificationId
+                                                    + "/solve?solution=allow"),
+                                    Map.of(
+                                            "label",
+                                            "Deny",
+                                            "method",
+                                            "POST",
+                                            "url",
+                                            "/users/" + userId + "/notifications/" + notificationId
+                                                    + "/solve?solution=deny")));
                 }
-                emitter.send(SseEmitter.event()
-                        .name("notification")
-                        .data(event));
+                emitter.send(SseEmitter.event().name("notification").data(event));
             } catch (Exception exception) {
                 removeSubscriber(userId, emitter);
             }
@@ -128,14 +138,14 @@ public class UserService {
     public void publishProgress(Long userId, int percent, String message) {
         if (userId == null) return;
         List<SseEmitter> subscribers = notificationSubscribers.get(userId);
-        log.info("Publishing notification progress: userId={}, percent={}, subscribers={}",
-                userId, percent, subscribers == null ? 0 : subscribers.size());
+        log.info(
+                "Publishing notification progress: userId={}, percent={}, subscribers={}",
+                userId,
+                percent,
+                subscribers == null ? 0 : subscribers.size());
         if (subscribers == null) return;
-        Map<String, Object> event = Map.of(
-                "notificationId", -userId,
-                "message", message,
-                "progress", true,
-                "progressPercent", percent);
+        Map<String, Object> event =
+                Map.of("notificationId", -userId, "message", message, "progress", true, "progressPercent", percent);
         for (SseEmitter emitter : subscribers) {
             try {
                 emitter.send(SseEmitter.event().name("notification").data(event));

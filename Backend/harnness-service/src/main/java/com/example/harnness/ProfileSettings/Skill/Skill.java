@@ -3,7 +3,6 @@ package com.example.harnness.ProfileSettings.Skill;
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.User.User;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -20,9 +19,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "skills", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_skills_user_name", columnNames = {"user_id", "name"})
-})
+@Table(
+        name = "skills",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_skills_user_name",
+                    columnNames = {"user_id", "name"})
+        })
 @Getter
 @Setter
 @NoArgsConstructor

@@ -1,14 +1,12 @@
 package com.example.harnness.ProfileSettings.GlobalContext;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -20,12 +18,9 @@ public class GlobalContextService {
     @Transactional
     public GlobalContext create(Long userId, Long profileSettingsId, GlobalContext input) {
         ProfileSettings profileSettings = findProfileSettings(userId, profileSettingsId);
-        if (globalContextRepo.existsByProfileSettings_IdAndProfileSettings_User_Id(
-                profileSettingsId,
-                userId)) {
+        if (globalContextRepo.existsByProfileSettings_IdAndProfileSettings_User_Id(profileSettingsId, userId)) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT,
-                    "Global context already exists for profile settings: " + profileSettingsId);
+                    HttpStatus.CONFLICT, "Global context already exists for profile settings: " + profileSettingsId);
         }
 
         input.setProfileSettings(profileSettings);
@@ -40,10 +35,7 @@ public class GlobalContextService {
     }
 
     @Transactional
-    public GlobalContext update(
-            Long userId,
-            Long profileSettingsId,
-            GlobalContext input) {
+    public GlobalContext update(Long userId, Long profileSettingsId, GlobalContext input) {
         GlobalContext existing = find(userId, profileSettingsId);
         existing.setName(input.getName());
         existing.setDescription(input.getDescription());
@@ -60,13 +52,11 @@ public class GlobalContextService {
         return profileSettingsRepo
                 .findByIdAndUser_Id(profileSettingsId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Profile settings not found: " + profileSettingsId));
+                        HttpStatus.NOT_FOUND, "Profile settings not found: " + profileSettingsId));
     }
 
     private ResponseStatusException notFound(Long profileSettingsId) {
         return new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Global context not found for profile settings: " + profileSettingsId);
+                HttpStatus.NOT_FOUND, "Global context not found for profile settings: " + profileSettingsId);
     }
 }

@@ -1,31 +1,28 @@
 package com.example.harnness.ProfileSettings.Chat;
 
-import java.util.List;
+import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
+import com.example.harnness.ProfileSettings.Chat.Call.Call;
+import com.example.harnness.ProfileSettings.Chat.Call.CallRepo;
+import com.example.harnness.ProfileSettings.Chat.Question.Question;
+import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Consumed;
+import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Token.Token;
+import com.example.harnness.ProfileSettings.Chat.Response.Response;
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.ProfileSettings.SystemPrompt.SystemPrompt;
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
+import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
 import java.util.stream.Collectors;
-
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.ProfileSettings.Chat.Call.Call;
-import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Consumed;
-import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Token.Token;
-import java.math.BigDecimal;
-import com.example.harnness.ProfileSettings.Chat.Call.CallRepo;
-import com.example.harnness.ProfileSettings.Chat.Question.Question;
-import com.example.harnness.ProfileSettings.Chat.Response.Response;
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
-import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
-
-import lombok.RequiredArgsConstructor;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
@@ -41,11 +38,7 @@ public class ChatService {
     private final UsageRepo usageRepo;
 
     @Transactional
-    public Long addRound(
-            Long userId,
-            Long profileSettingsId,
-            String chatId,
-            ChatRoundDto dto) {
+    public Long addRound(Long userId, Long profileSettingsId, String chatId, ChatRoundDto dto) {
         Chat chat = findByExternalId(userId, profileSettingsId, chatId);
 
         Question question = new Question();
@@ -63,6 +56,7 @@ public class ChatService {
                 || dto.getMcpApp() != null
                 || (dto.getMcpApps() != null && !dto.getMcpApps().isEmpty())) {
             response = new Response();
+            response.setReportedCost(dto.getReportedCost());
             response.setContent(dto.getResponseContent() == null ? "" : dto.getResponseContent());
             Consumed consumed = new Consumed();
             consumed.setTotalCost(BigDecimal.ZERO);
@@ -125,22 +119,17 @@ public class ChatService {
         return serializeHistory(userId, profileSettingsId, chatId, false);
     }
 
+    /** Load history for a chat already resolved within the caller's user and profile scope. */
     @Transactional(readOnly = true)
-    public List<ChatHistoryDto> getModelHistory(
-            Long userId,
-            Long profileSettingsId,
-            String chatId) {
-        Chat chat = findByExternalId(userId, profileSettingsId, chatId);
-        return callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId())
-                .stream()
+    public List<ChatHistoryDto> getModelHistory(Chat chat) {
+        return callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId()).stream()
                 .map(ChatHistoryDto::forModelContext)
                 .toList();
     }
 
     private String serializeHistory(Long userId, Long profileSettingsId, String chatId, boolean modelContext) {
         Chat chat = findByExternalId(userId, profileSettingsId, chatId);
-        List<ChatHistoryDto> history = callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId())
-                .stream()
+        List<ChatHistoryDto> history = callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId()).stream()
                 .map(modelContext ? ChatHistoryDto::forModelContext : ChatHistoryDto::fromCall)
                 .collect(Collectors.toList());
 
@@ -156,12 +145,18 @@ public class ChatService {
         Chat chat = findByExternalId(userId, profileSettingsId, chatId);
         return callRepo.findAllByChat_IdOrderByCreatedDateAsc(chat.getId()).stream()
                 .flatMap(call -> {
-                    List<LlmMediaDto> media = parseMedia(call.getResponse() == null
-                            ? null : call.getResponse().getMediaMetadata());
+                    List<LlmMediaDto> media = parseMedia(
+                            call.getResponse() == null
+                                    ? null
+                                    : call.getResponse().getMediaMetadata());
                     parseAttachments(call.getQuestion().getAttachmentMetadata()).stream()
-                            .filter(attachment -> attachment.getPath() != null && !attachment.getPath().isBlank())
+                            .filter(attachment -> attachment.getPath() != null
+                                    && !attachment.getPath().isBlank())
                             .map(attachment -> new LlmMediaDto(
-                                    contentType(attachment.getReference()), null, attachment.getPath(), attachment.getReference()))
+                                    contentType(attachment.getReference()),
+                                    null,
+                                    attachment.getPath(),
+                                    attachment.getReference()))
                             .forEach(media::add);
                     return media.stream();
                 })
@@ -171,15 +166,15 @@ public class ChatService {
     @Transactional
     public String fullChat(FullChatDto dto) {
         User user = userRepo.findById(dto.getUserId())
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found: " + dto.getUserId()));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + dto.getUserId()));
         ProfileSettings profileSettings = findProfileSettings(dto.getUserId(), dto.getProfileSettingsId());
 
         Chat chat = new Chat();
         chat.setName(dto.getName());
         chat.setDescription(dto.getDescription());
         chat.setProfileSettings(profileSettings);
+        assignAvailableSystemPrompts(profileSettings, chat);
         if (chat.getContextDecisionPruning() == null) {
             chat.setContextDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultContextDecisionPruning()));
         }
@@ -189,10 +184,14 @@ public class ChatService {
         if (chat.getSkillDecisionPruning() == null) {
             chat.setSkillDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultSkillDecisionPruning()));
         }
-        if (chat.getContextDecisionModel() == null) chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
-        if (chat.getToolDecisionModel() == null) chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
-        if (chat.getDecisionThreshold() == null) chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
-        if (chat.getSkillDecisionModel() == null) chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
+        if (chat.getContextDecisionModel() == null)
+            chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
+        if (chat.getToolDecisionModel() == null)
+            chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
+        if (chat.getDecisionThreshold() == null)
+            chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
+        if (chat.getSkillDecisionModel() == null)
+            chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
         Chat savedChat = chatRepo.save(chat);
 
         Question question = new Question();
@@ -214,6 +213,7 @@ public class ChatService {
     public Chat create(Long userId, Long profileSettingsId, Chat chat) {
         ProfileSettings profileSettings = findProfileSettings(userId, profileSettingsId);
         chat.setProfileSettings(profileSettings);
+        assignAvailableSystemPrompts(profileSettings, chat);
         if (chat.getContextDecisionPruning() == null) {
             chat.setContextDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultContextDecisionPruning()));
         }
@@ -223,27 +223,34 @@ public class ChatService {
         if (chat.getSkillDecisionPruning() == null) {
             chat.setSkillDecisionPruning(Boolean.TRUE.equals(profileSettings.getDefaultSkillDecisionPruning()));
         }
-        if (chat.getContextDecisionModel() == null) chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
-        if (chat.getToolDecisionModel() == null) chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
-        if (chat.getDecisionThreshold() == null) chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
-        if (chat.getSkillDecisionModel() == null) chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
+        if (chat.getContextDecisionModel() == null)
+            chat.setContextDecisionModel(profileSettings.getDefaultContextDecisionModel());
+        if (chat.getToolDecisionModel() == null)
+            chat.setToolDecisionModel(profileSettings.getDefaultToolDecisionModel());
+        if (chat.getDecisionThreshold() == null)
+            chat.setDecisionThreshold(profileSettings.getDefaultDecisionThreshold());
+        if (chat.getSkillDecisionModel() == null)
+            chat.setSkillDecisionModel(profileSettings.getDefaultSkillDecisionModel());
         return chatRepo.save(chat);
+    }
+
+    private void assignAvailableSystemPrompts(ProfileSettings profileSettings, Chat chat) {
+        profileSettings.getSystemPrompts().stream()
+                .filter(SystemPrompt::isAvailable)
+                .forEach(prompt -> chat.getSystemPrompts().add(prompt));
     }
 
     @Transactional(readOnly = true)
     public List<Chat> findAll(Long userId, Long profileSettingsId) {
         findProfileSettings(userId, profileSettingsId);
-        return chatRepo.findAllByProfileSettings_IdAndProfileSettings_User_Id(
-                profileSettingsId,
-                userId);
+        return chatRepo.findAllByProfileSettings_IdAndProfileSettings_User_Id(profileSettingsId, userId).stream()
+                .peek(Chat::refreshLastCallSummary)
+                .toList();
     }
 
     @Transactional(readOnly = true)
     public Chat findById(Long userId, Long profileSettingsId, Long id) {
-        return chatRepo.findByIdAndProfileSettings_IdAndProfileSettings_User_Id(
-                        id,
-                        profileSettingsId,
-                        userId)
+        return chatRepo.findByIdAndProfileSettings_IdAndProfileSettings_User_Id(id, profileSettingsId, userId)
                 .orElseThrow(() -> notFound(id));
     }
 
@@ -270,6 +277,13 @@ public class ChatService {
     }
 
     @Transactional
+    public Chat rename(Long userId, Long profileSettingsId, Long id, String name) {
+        Chat existing = findById(userId, profileSettingsId, id);
+        existing.setName(name);
+        return chatRepo.save(existing);
+    }
+
+    @Transactional
     public void delete(Long userId, Long profileSettingsId, Long id) {
         Chat chat = findById(userId, profileSettingsId, id);
         usageRepo.findByChat_Id(chat.getId()).ifPresent(usageRepo::delete);
@@ -280,8 +294,7 @@ public class ChatService {
         return profileSettingsRepo
                 .findByIdAndUser_Id(profileSettingsId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Profile settings not found: " + profileSettingsId));
+                        HttpStatus.NOT_FOUND, "Profile settings not found: " + profileSettingsId));
     }
 
     public Chat findByExternalId(Long userId, Long profileSettingsId, String chatId) {
@@ -297,8 +310,8 @@ public class ChatService {
     private List<AttachmentDto> parseAttachments(String metadata) {
         if (metadata == null || metadata.isBlank()) return List.of();
         try {
-            return objectMapper.readValue(metadata, objectMapper.getTypeFactory()
-                    .constructCollectionType(List.class, AttachmentDto.class));
+            return objectMapper.readValue(
+                    metadata, objectMapper.getTypeFactory().constructCollectionType(List.class, AttachmentDto.class));
         } catch (Exception exception) {
             return List.of();
         }
@@ -307,8 +320,8 @@ public class ChatService {
     private List<LlmMediaDto> parseMedia(String metadata) {
         if (metadata == null || metadata.isBlank()) return new java.util.ArrayList<>();
         try {
-            return new java.util.ArrayList<>(objectMapper.readValue(metadata, objectMapper.getTypeFactory()
-                    .constructCollectionType(List.class, LlmMediaDto.class)));
+            return new java.util.ArrayList<>(objectMapper.readValue(
+                    metadata, objectMapper.getTypeFactory().constructCollectionType(List.class, LlmMediaDto.class)));
         } catch (Exception exception) {
             return new java.util.ArrayList<>();
         }
@@ -330,5 +343,4 @@ public class ChatService {
     private ResponseStatusException notFound(Long id) {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found: " + id);
     }
-
 }

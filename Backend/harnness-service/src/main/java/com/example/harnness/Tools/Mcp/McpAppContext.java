@@ -1,13 +1,12 @@
 package com.example.harnness.Tools.Mcp;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-
 import com.example.harnness.Files.FileDto;
 import com.example.harnness.Files.FileStorageService;
 import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 import com.example.harnness.Models.Llm.Contracts.McpAppDto;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -20,7 +19,8 @@ public class McpAppContext {
     private final FileStorageService fileStorageService;
     private final ObjectMapper objectMapper;
 
-    public McpAppContext(String user, Long userId, Long labId, FileStorageService fileStorageService, ObjectMapper objectMapper) {
+    public McpAppContext(
+            String user, Long userId, Long labId, FileStorageService fileStorageService, ObjectMapper objectMapper) {
         this.user = user;
         this.userId = userId;
         this.labId = labId;
@@ -57,27 +57,39 @@ public class McpAppContext {
         if (value.content() != null && !value.content().isBlank() && user != null && labId != null) {
             try {
                 McpAppDto payload = new McpAppDto(
-                    user,
-                    labId,
-                    mcpName,
-                    toolName,
-                    value.resourceUri(),
-                    value.mimeType(),
-                    value.content(),
-                    toolInput,
-                    toolResult,
-                    value.metadata());
+                        user,
+                        labId,
+                        mcpName,
+                        toolName,
+                        value.resourceUri(),
+                        value.mimeType(),
+                        value.content(),
+                        toolInput,
+                        toolResult,
+                        value.metadata());
                 FileDto file = fileStorageService.storeGenerated(
-                        userId(), labId, "mcp-app-" + java.util.UUID.randomUUID() + ".json",
-                        "application/json", objectMapper.writeValueAsBytes(payload));
+                        userId(),
+                        labId,
+                        "mcp-app-" + java.util.UUID.randomUUID() + ".json",
+                        "application/json",
+                        objectMapper.writeValueAsBytes(payload));
                 metadata.put("fileName", file.name());
                 metadata.put("fileReference", "lab-file:" + file.name());
             } catch (JacksonException exception) {
                 throw new IllegalStateException("Unable to store MCP App metadata", exception);
             }
         }
-        return new McpAppDto(user, labId, mcpName, toolName, value.resourceUri(), value.mimeType(),
-                value.content(), toolInput, toolResult, metadata);
+        return new McpAppDto(
+                user,
+                labId,
+                mcpName,
+                toolName,
+                value.resourceUri(),
+                value.mimeType(),
+                value.content(),
+                toolInput,
+                toolResult,
+                metadata);
     }
 
     public Long userId() {

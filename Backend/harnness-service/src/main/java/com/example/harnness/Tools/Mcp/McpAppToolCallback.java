@@ -1,7 +1,7 @@
 package com.example.harnness.Tools.Mcp;
 
-import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.metadata.ToolMetadata;
 
@@ -11,11 +11,7 @@ public class McpAppToolCallback implements ToolCallback {
     private final McpPool pool;
     private final McpAppContext context;
 
-    public McpAppToolCallback(
-            ToolCallback delegate,
-            String user,
-            McpPool pool,
-            McpAppContext context) {
+    public McpAppToolCallback(ToolCallback delegate, String user, McpPool pool, McpAppContext context) {
         this.delegate = delegate;
         this.user = user;
         this.pool = pool;
@@ -49,7 +45,8 @@ public class McpAppToolCallback implements ToolCallback {
     private void captureApp(String input, String result) {
         try {
             pool.readAppForTool(user, getToolDefinition().name()).ifPresent(app -> {
-                McpToolNameParser.Parts parts = McpToolNameParser.split(getToolDefinition().name());
+                McpToolNameParser.Parts parts =
+                        McpToolNameParser.split(getToolDefinition().name());
                 context.set(app, parts.mcpName(), parts.toolName(), input, result);
             });
         } catch (RuntimeException ignored) {

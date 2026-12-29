@@ -3,16 +3,14 @@ package com.example.harnness.ProfileSettings;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
 
 @ExtendWith(MockitoExtension.class)
 class ProfileSettingsServiceTest {
@@ -41,8 +39,7 @@ class ProfileSettingsServiceTest {
     @Test
     void deleteRemovesOnlyTheUserProfileSettings() {
         ProfileSettings settings = settings("Default", "Default profile");
-        when(profileSettingsRepo.findByIdAndUser_Id(10L, 1L))
-                .thenReturn(Optional.of(settings));
+        when(profileSettingsRepo.findByIdAndUser_Id(10L, 1L)).thenReturn(Optional.of(settings));
 
         profileSettingsService.delete(1L, 10L);
 

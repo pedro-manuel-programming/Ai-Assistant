@@ -1,17 +1,14 @@
 package com.example.harnness.ProfileSettings;
 
+import com.example.harnness.Tools.Native.NativeToolService;
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
 import java.util.List;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
-import com.example.harnness.Tools.Native.NativeToolService;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -42,21 +39,18 @@ public class ProfileSettingsService {
 
     @Transactional(readOnly = true)
     public ProfileSettings findByName(String name) {
-        return profileSettingsRepo.findByNameIgnoreCase(name)
-                .orElseThrow(() -> notFoundByName(name));
+        return profileSettingsRepo.findByNameIgnoreCase(name).orElseThrow(() -> notFoundByName(name));
     }
 
     @Transactional(readOnly = true)
     public ProfileSettings findByUserAndName(Long userId, String name) {
         findUser(userId);
-        return profileSettingsRepo.findByUser_IdAndNameIgnoreCase(userId, name)
-                .orElseThrow(() -> notFoundByName(name));
+        return profileSettingsRepo.findByUser_IdAndNameIgnoreCase(userId, name).orElseThrow(() -> notFoundByName(name));
     }
 
     @Transactional(readOnly = true)
     public ProfileSettings findById(Long userId, Long id) {
-        return profileSettingsRepo.findByIdAndUser_Id(id, userId)
-                .orElseThrow(() -> notFound(id));
+        return profileSettingsRepo.findByIdAndUser_Id(id, userId).orElseThrow(() -> notFound(id));
     }
 
     @Transactional
@@ -99,9 +93,7 @@ public class ProfileSettingsService {
 
     private User findUser(Long userId) {
         return userRepo.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "User not found: " + userId));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + userId));
     }
 
     private ProfileSettings withLocalFileRoutes(Long userId, ProfileSettings profile) {
@@ -111,24 +103,22 @@ public class ProfileSettingsService {
 
     private ProfileSettings applyLocalFileRoutes(Long userId, ProfileSettings profile) {
         String base = "/users/" + userId + "/profile-settings/" + profile.getId() + "/files";
-        if (profile.getDocumentsUrlUploader() == null || profile.getDocumentsUrlUploader().isBlank()) {
+        if (profile.getDocumentsUrlUploader() == null
+                || profile.getDocumentsUrlUploader().isBlank()) {
             profile.setDocumentsUrlUploader(base);
         }
-        if (profile.getDocumentsUrlDownloader() == null || profile.getDocumentsUrlDownloader().isBlank()) {
+        if (profile.getDocumentsUrlDownloader() == null
+                || profile.getDocumentsUrlDownloader().isBlank()) {
             profile.setDocumentsUrlDownloader(base + "/{fileName}");
         }
         return profile;
     }
 
     private ResponseStatusException notFound(Long id) {
-        return new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Profile settings not found: " + id);
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile settings not found: " + id);
     }
 
     private ResponseStatusException notFoundByName(String name) {
-        return new ResponseStatusException(
-                HttpStatus.NOT_FOUND,
-                "Profile settings not found with name: " + name);
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile settings not found with name: " + name);
     }
 }

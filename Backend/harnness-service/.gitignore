@@ -4,3 +4,6 @@ target/
 *.iml
 storage/files/*
 !storage/files/.gitkeep
+storage/openserp/*
+ripgrep/node_modules/
+logs.txt

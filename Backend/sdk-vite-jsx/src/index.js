@@ -11,6 +11,8 @@ import { createFileController } from "./api/files/index.js";
 import { createNativeToolsController } from "./api/native-tools/index.js";
 import { createDecisionsController } from "./api/decisions/index.js";
 import { createSkillController } from "./api/skill/index.js";
+import { createLlmProvidersController } from "./api/llm-providers/index.js";
+import { createSystemPromptController } from "./api/system-prompts/index.js";
 
 export const createHarnnessClient = options => {
   const client = new HarnnessClient(options);
@@ -32,10 +34,12 @@ export const createHarnnessClient = options => {
     chats: createChatController(client),
     calls: createCallController(client),
     llm: createLlmController(client),
+    llmProviders: createLlmProvidersController(client),
     files: createFileController(client),
     nativeTools: createNativeToolsController(client)
     ,decisions: createDecisionsController(client),
     skills: createSkillController(client)
+    ,systemPrompts: createSystemPromptController(client)
   };
 };
 
@@ -55,3 +59,4 @@ export { ResponseDto } from "./api/call/ResponseDto.js";
 export { LlmResponseDto } from "./api/llm/LlmResponseDto.js";
 export { FileDto } from "./api/files/FileDto.js";
 export { SkillDto } from "./api/skill/SkillDto.js";
+export { SystemPromptDto } from "./api/system-prompts/SystemPromptDto.js";

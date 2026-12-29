@@ -6,15 +6,13 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.Models.Llm.Security.Guardrails;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
-
-import com.example.harnness.Models.Llm.Security.Guardrails;
-
 import reactor.core.publisher.Flux;
 
 class MainAdvisorTest {
@@ -37,9 +35,8 @@ class MainAdvisorTest {
         when(chatResponse.hasToolCalls()).thenReturn(true);
         doThrow(denied).when(guardrails).preExecutionInstructions(chatResponse, null);
 
-        RuntimeException actual = assertThrows(
-                RuntimeException.class,
-                () -> advisor.adviseStream(request, chain).blockLast());
+        RuntimeException actual = assertThrows(RuntimeException.class, () -> advisor.adviseStream(request, chain)
+                .blockLast());
 
         assertEquals(denied, actual);
     }

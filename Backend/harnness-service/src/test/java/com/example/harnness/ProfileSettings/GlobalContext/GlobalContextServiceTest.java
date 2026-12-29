@@ -3,16 +3,14 @@ package com.example.harnness.ProfileSettings.GlobalContext;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
 
 @ExtendWith(MockitoExtension.class)
 class GlobalContextServiceTest {
@@ -30,8 +28,7 @@ class GlobalContextServiceTest {
     void createAssociatesContextWithProfileSettings() {
         ProfileSettings profileSettings = new ProfileSettings();
         GlobalContext context = context();
-        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L))
-                .thenReturn(Optional.of(profileSettings));
+        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L)).thenReturn(Optional.of(profileSettings));
         when(globalContextRepo.existsByProfileSettings_IdAndProfileSettings_User_Id(2L, 1L))
                 .thenReturn(false);
         when(globalContextRepo.save(context)).thenReturn(context);

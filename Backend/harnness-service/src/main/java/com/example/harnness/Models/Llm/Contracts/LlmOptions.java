@@ -2,11 +2,10 @@ package com.example.harnness.Models.Llm.Contracts;
 
 import java.util.List;
 import java.util.Map;
-
 import lombok.Getter;
 import lombok.Setter;
 
-@Getter 
+@Getter
 @Setter
 public class LlmOptions {
     private String model;

@@ -1,14 +1,12 @@
 package com.example.harnness.ProfileSettings.Chat;
 
+import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
+import com.example.harnness.Models.Llm.Contracts.McpAppDto;
 import jakarta.validation.constraints.NotBlank;
-
+import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import java.util.List;
-
-import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
-import com.example.harnness.Models.Llm.Contracts.McpAppDto;
 
 @Getter
 @Setter
@@ -25,6 +23,8 @@ public class ChatRoundDto {
     private int inputTokens;
 
     private int outputTokens;
+
+    private java.math.BigDecimal reportedCost;
 
     private List<AttachmentDto> attachments = List.of();
 

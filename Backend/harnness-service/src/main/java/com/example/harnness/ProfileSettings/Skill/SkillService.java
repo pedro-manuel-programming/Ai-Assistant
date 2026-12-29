@@ -1,18 +1,14 @@
 package com.example.harnness.ProfileSettings.Skill;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.User.UserService;
 import java.util.List;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserService;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -61,13 +57,15 @@ public class SkillService {
     }
 
     private Skill findOwned(Long userId, Long profileSettingsId, Long id) {
-        return skillRepo.findByIdAndProfileSettings_IdAndProfileSettings_User_Id(id, profileSettingsId, userId)
+        return skillRepo
+                .findByIdAndProfileSettings_IdAndProfileSettings_User_Id(id, profileSettingsId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Skill not found: " + id));
     }
 
     private ProfileSettings findProfile(Long userId, Long id) {
-        return profileSettingsRepo.findByIdAndUser_Id(id, userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Profile settings not found: " + id));
+        return profileSettingsRepo
+                .findByIdAndUser_Id(id, userId)
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile settings not found: " + id));
     }
 }

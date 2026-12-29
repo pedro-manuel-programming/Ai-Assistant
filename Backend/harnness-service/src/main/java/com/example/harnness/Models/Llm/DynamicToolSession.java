@@ -1,14 +1,11 @@
 package com.example.harnness.Models.Llm;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
-import org.springframework.ai.tool.ToolCallback;
-
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.tool.ToolCallback;
 
 @Slf4j
 public class DynamicToolSession {
@@ -46,8 +43,7 @@ public class DynamicToolSession {
 
     public synchronized void setAlwaysPresent(List<ToolCallback> tools) {
         alwaysPresent = tools == null ? List.of() : List.copyOf(tools);
-        log.info("Dynamic tool session {} configured always-present tools: {}", id,
-                names(alwaysPresent));
+        log.info("Dynamic tool session {} configured always-present tools: {}", id, names(alwaysPresent));
     }
 
     public synchronized List<ToolCallback> snapshot() {
@@ -58,15 +54,15 @@ public class DynamicToolSession {
     }
 
     public synchronized List<ToolCatalogEntry> list() {
-        log.info("Dynamic tool session {} listing {} catalog tools ({} loaded)",
-                id, catalog.size(), loaded.size());
+        log.info("Dynamic tool session {} listing {} catalog tools ({} loaded)", id, catalog.size(), loaded.size());
         return catalog.values().stream()
                 .map(tool -> new ToolCatalogEntry(
                         tool.getToolDefinition().name(),
                         tool.getToolDefinition().description(),
                         loaded.containsKey(tool.getToolDefinition().name())
-                                || alwaysPresent.stream().anyMatch(always ->
-                                always.getToolDefinition().name().equals(tool.getToolDefinition().name()))))
+                                || alwaysPresent.stream().anyMatch(always -> always.getToolDefinition()
+                                        .name()
+                                        .equals(tool.getToolDefinition().name()))))
                 .toList();
     }
 
@@ -84,20 +80,17 @@ public class DynamicToolSession {
             throw new IllegalArgumentException("At least one tool name is required");
         }
 
-        List<String> unknown = requested.stream()
-                .filter(name -> !catalog.containsKey(name))
-                .toList();
+        List<String> unknown =
+                requested.stream().filter(name -> !catalog.containsKey(name)).toList();
         if (!unknown.isEmpty()) {
             log.warn("Dynamic tool session {} rejected unknown tools: {}", id, unknown);
             throw new IllegalArgumentException("Unknown tools: " + String.join(", ", unknown));
         }
 
-        List<String> newlyLoaded = requested.stream()
-                .filter(name -> !loaded.containsKey(name))
-                .toList();
+        List<String> newlyLoaded =
+                requested.stream().filter(name -> !loaded.containsKey(name)).toList();
         requested.forEach(name -> loaded.putIfAbsent(name, catalog.get(name)));
-        log.info("Dynamic tool session {} loaded tools: {}; now exposed: {}",
-                id, newlyLoaded, names(snapshot()));
+        log.info("Dynamic tool session {} loaded tools: {}; now exposed: {}", id, newlyLoaded, names(snapshot()));
         return new LoadToolsResult(requested, "Tools loaded and ready to use on the next model step.");
     }
 

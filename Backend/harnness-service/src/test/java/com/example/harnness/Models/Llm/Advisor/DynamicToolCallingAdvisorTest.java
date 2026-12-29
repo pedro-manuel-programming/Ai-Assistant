@@ -2,10 +2,10 @@ package com.example.harnness.Models.Llm.Advisor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.example.harnness.Models.Llm.DynamicToolSession;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -16,9 +16,6 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.function.FunctionToolCallback;
-
-import com.example.harnness.Models.Llm.DynamicToolSession;
-
 import reactor.core.publisher.Flux;
 
 class DynamicToolCallingAdvisorTest {
@@ -79,7 +76,9 @@ class DynamicToolCallingAdvisorTest {
             }
         };
 
-        List<ChatResponse> responses = ChatClient.builder(model).build().prompt()
+        List<ChatResponse> responses = ChatClient.builder(model)
+                .build()
+                .prompt()
                 .user("Find demo data")
                 .options(ToolCallingChatOptions.builder().toolCallbacks(session.snapshot()))
                 .advisors(new DynamicToolCallingAdvisor(session))
@@ -93,7 +92,8 @@ class DynamicToolCallingAdvisorTest {
         assertThat(advertisedTools.get(1)).containsExactly("native_load_tools", "demo__search");
         assertThat(searchCalls).hasValue(1);
         assertThat(responses).isNotEmpty();
-        assertThat(responses.get(responses.size() - 1).getResult().getOutput().getText()).isEqualTo("done");
+        assertThat(responses.get(responses.size() - 1).getResult().getOutput().getText())
+                .isEqualTo("done");
     }
 
     private ChatResponse toolCall(String id, String name, String arguments) {

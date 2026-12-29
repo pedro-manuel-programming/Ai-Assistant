@@ -57,8 +57,7 @@ public class ToolResultStore {
 
     private String hash(String value) {
         try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8));
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
             StringBuilder result = new StringBuilder(16);
             for (int index = 0; index < 8; index++) result.append(String.format("%02x", digest[index]));
             return result.toString();
@@ -67,6 +66,5 @@ public class ToolResultStore {
         }
     }
 
-    private record Entry(String toolName, String response, Instant expiresAt) {
-    }
+    private record Entry(String toolName, String response, Instant expiresAt) {}
 }

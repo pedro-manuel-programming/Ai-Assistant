@@ -1,34 +1,38 @@
 package com.example.harnness.Models.Images.Providers;
 
+import com.example.harnness.Models.Images.Contracts.ImageGenerator;
+import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
+import com.example.harnness.Models.Llm.Contracts.LlmModelDto;
+import com.example.harnness.Models.Llm.Contracts.LlmOptions;
+import com.example.harnness.Models.Llm.Contracts.LlmResponse;
+import com.example.harnness.Models.Llm.credentials.LlmProviderCredentialService;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Collections;
-
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.content.Media;
 import org.springframework.core.env.Environment;
-import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.client.RestClient;
-
-import com.example.harnness.Models.Images.Contracts.ImageGenerator;
-import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
-import com.example.harnness.Models.Llm.Contracts.LlmOptions;
-import com.example.harnness.Models.Llm.Contracts.LlmResponse;
-import com.example.harnness.Models.Llm.Contracts.LlmModelDto;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Flux;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import reactor.core.publisher.Flux;
-
+@Slf4j
 public class OpenAiImageGenerator implements ImageGenerator {
 
+    private final LlmProviderCredentialService credentialService;
+    private final Long userId;
     private final Environment environment;
 
-    public OpenAiImageGenerator(Environment environment) {
+    public OpenAiImageGenerator(Environment environment, LlmProviderCredentialService credentialService, Long userId) {
         this.environment = environment;
+        this.credentialService = credentialService;
+        this.userId = userId;
     }
 
     @Override
@@ -39,21 +43,23 @@ public class OpenAiImageGenerator implements ImageGenerator {
             payload.put("prompt", prompt);
             payload.put("response_format", "b64_json");
             if (media != null && !media.isEmpty()) {
-                payload.put("input_references", media.stream()
-                        .filter(item -> item.getMimeType().toString().startsWith("image/"))
-                        .map(this::imageReference)
-                        .toList());
+                payload.put(
+                        "input_references",
+                        media.stream()
+                                .filter(item -> item.getMimeType().toString().startsWith("image/"))
+                                .map(this::imageReference)
+                                .toList());
             }
 
             String baseUrl = environment.getRequiredProperty(provider + ".base_url");
-            String apiKey = environment.getRequiredProperty(provider + ".api_key");
+            String apiKey = credentialService.resolveApiKey(userId, provider);
             return WebClient.builder()
                     .baseUrl(baseUrl)
                     .defaultHeaders(headers -> headers.setBearerAuth(apiKey))
                     .codecs(configurer -> configurer.defaultCodecs().maxInMemorySize(50 * 1024 * 1024))
                     .build()
                     .post()
-                    .uri("/images")
+                    .uri("/images/generations")
                     .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
                     .bodyValue(payload)
                     .retrieve()
@@ -62,9 +68,14 @@ public class OpenAiImageGenerator implements ImageGenerator {
                             .map(body -> new IllegalStateException(
                                     "Image API returned " + response.statusCode() + ": " + body)))
                     .bodyToMono(JsonNode.class)
+                    .doOnError(exception -> log.error(
+                            "Image generation request failed: {}",
+                            exception.getClass().getSimpleName()))
                     .map(this::imageResponse)
                     .flux();
         } catch (Exception exception) {
+            log.error(
+                    "Unable to prepare image request: {}", exception.getClass().getSimpleName());
             return Flux.error(new IllegalArgumentException("Unable to prepare image request", exception));
         }
     }
@@ -72,7 +83,7 @@ public class OpenAiImageGenerator implements ImageGenerator {
     @Override
     public List<LlmModelDto> listModels(String provider) {
         String baseUrl = environment.getRequiredProperty(provider + ".base_url");
-        String apiKey = environment.getRequiredProperty(provider + ".api_key");
+        String apiKey = credentialService.resolveApiKey(userId, provider);
         JsonNode response = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("Authorization", "Bearer " + apiKey)
@@ -84,14 +95,23 @@ public class OpenAiImageGenerator implements ImageGenerator {
         if (response == null || !response.has("data")) return Collections.emptyList();
         ObjectMapper mapper = new ObjectMapper();
         List<LlmModelDto> models = new ArrayList<>();
-        response.get("data").forEach(model -> models.add(new LlmModelDto(
-                model.path("id").asText(),
-                model.path("name").asText(model.path("id").asText()),
-                model.has("created") ? model.get("created").asLong() : null,
-                model.has("context_length") ? model.get("context_length").asLong() : null,
-                model.has("architecture") ? mapper.convertValue(model.get("architecture"), Map.class) : Collections.emptyMap(),
-                model.has("supported_parameters") ? mapper.convertValue(model.get("supported_parameters"), List.class) : List.of(),
-                model.has("pricing") ? mapper.convertValue(model.get("pricing"), Map.class) : Collections.emptyMap())));
+        response.get("data")
+                .forEach(model -> models.add(new LlmModelDto(
+                        model.path("id").asText(),
+                        model.path("name").asText(model.path("id").asText()),
+                        model.has("created") ? model.get("created").asLong() : null,
+                        model.has("context_length")
+                                ? model.get("context_length").asLong()
+                                : null,
+                        model.has("architecture")
+                                ? mapper.convertValue(model.get("architecture"), Map.class)
+                                : Collections.emptyMap(),
+                        model.has("supported_parameters")
+                                ? mapper.convertValue(model.get("supported_parameters"), List.class)
+                                : List.of(),
+                        model.has("pricing")
+                                ? mapper.convertValue(model.get("pricing"), Map.class)
+                                : Collections.emptyMap())));
         return models;
     }
 
@@ -99,8 +119,7 @@ public class OpenAiImageGenerator implements ImageGenerator {
         String mediaType = media.getMimeType().toString();
         String data = media.getData() instanceof URI uri
                 ? uri.toString()
-                : "data:" + mediaType + ";base64,"
-                        + Base64.getEncoder().encodeToString(media.getDataAsByteArray());
+                : "data:" + mediaType + ";base64," + Base64.getEncoder().encodeToString(media.getDataAsByteArray());
         return Map.of("type", "image_url", "image_url", Map.of("url", data));
     }
 

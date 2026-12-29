@@ -1,5 +1,8 @@
 package com.example.harnness.Tools.Mcp.McpStorage.Tools;
 
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
+import com.example.harnness.Tools.Mcp.McpStorage.enums.ToolPermission;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -13,19 +16,18 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
-
-import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
-import com.example.harnness.Tools.Mcp.McpStorage.enums.ToolPermission;
-import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "tools", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_tools_mcp_name", columnNames = {"mcp_id", "name"})
-})
+@Table(
+        name = "tools",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_tools_mcp_name",
+                    columnNames = {"mcp_id", "name"})
+        })
 @Getter
 @Setter
 @NoArgsConstructor

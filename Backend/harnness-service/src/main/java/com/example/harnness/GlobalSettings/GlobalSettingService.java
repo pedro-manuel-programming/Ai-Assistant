@@ -6,11 +6,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -67,7 +65,8 @@ public class GlobalSettingService {
                 .orElse(null);
         if (config == null) return Set.of();
         Instant now = Instant.now();
-        return toolSettingRepo.findAllByToolConfig_IdAndType(config.getId(), GlobalToolSettingType.ENGINE_HEALTH)
+        return toolSettingRepo
+                .findAllByToolConfig_IdAndType(config.getId(), GlobalToolSettingType.ENGINE_HEALTH)
                 .stream()
                 .filter(setting -> instant(setting.getMetadata().get("disabledUntil"))
                         .map(until -> until.isAfter(now))
@@ -102,7 +101,8 @@ public class GlobalSettingService {
             Instant failureAt,
             String reason) {
         String name = "engine." + engine;
-        GlobalToolSetting setting = toolSettingRepo.findByToolConfig_IdAndName(config.getId(), name)
+        GlobalToolSetting setting = toolSettingRepo
+                .findByToolConfig_IdAndName(config.getId(), name)
                 .orElseGet(() -> {
                     GlobalToolSetting created = new GlobalToolSetting();
                     created.setName(name);
@@ -129,7 +129,8 @@ public class GlobalSettingService {
         ensure(config, "crawlRetries", "1", GlobalToolSettingType.NUMBER, "Retries after the first crawl attempt");
     }
 
-    private void ensure(GlobalToolConfig config, String name, String value, GlobalToolSettingType type, String description) {
+    private void ensure(
+            GlobalToolConfig config, String name, String value, GlobalToolSettingType type, String description) {
         if (toolSettingRepo.findByToolConfig_IdAndName(config.getId(), name).isPresent()) return;
         GlobalToolSetting setting = new GlobalToolSetting();
         setting.setName(name);
@@ -142,10 +143,15 @@ public class GlobalSettingService {
     }
 
     private int number(GlobalToolConfig config, String name, int fallback) {
-        return toolSettingRepo.findByToolConfig_IdAndName(config.getId(), name)
+        return toolSettingRepo
+                .findByToolConfig_IdAndName(config.getId(), name)
                 .map(GlobalToolSetting::getValue)
                 .map(value -> {
-                    try { return Integer.parseInt(value); } catch (RuntimeException ignored) { return fallback; }
+                    try {
+                        return Integer.parseInt(value);
+                    } catch (RuntimeException ignored) {
+                        return fallback;
+                    }
                 })
                 .orElse(fallback);
     }
@@ -157,15 +163,21 @@ public class GlobalSettingService {
 
     private int integer(Object value) {
         if (value instanceof Number number) return number.intValue();
-        try { return Integer.parseInt(String.valueOf(value)); } catch (RuntimeException ignored) { return 0; }
+        try {
+            return Integer.parseInt(String.valueOf(value));
+        } catch (RuntimeException ignored) {
+            return 0;
+        }
     }
 
     private java.util.Optional<Instant> instant(Object value) {
         if (value == null) return java.util.Optional.empty();
-        try { return java.util.Optional.of(Instant.parse(String.valueOf(value))); }
-        catch (RuntimeException ignored) { return java.util.Optional.empty(); }
+        try {
+            return java.util.Optional.of(Instant.parse(String.valueOf(value)));
+        } catch (RuntimeException ignored) {
+            return java.util.Optional.empty();
+        }
     }
 
-    public record SearchPolicy(int maxResults, int crawlPercent, int outputPercent, int crawlRetries) {
-    }
+    public record SearchPolicy(int maxResults, int crawlPercent, int outputPercent, int crawlRetries) {}
 }

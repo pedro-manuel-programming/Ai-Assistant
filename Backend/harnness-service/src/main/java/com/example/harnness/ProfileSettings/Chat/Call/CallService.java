@@ -1,16 +1,13 @@
 package com.example.harnness.ProfileSettings.Chat.Call;
 
+import com.example.harnness.ProfileSettings.Chat.Chat;
+import com.example.harnness.ProfileSettings.Chat.ChatRepo;
 import java.util.List;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-
-import com.example.harnness.ProfileSettings.Chat.Chat;
-import com.example.harnness.ProfileSettings.Chat.ChatRepo;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -30,33 +27,18 @@ public class CallService {
     public List<Call> findAll(Long userId, Long profileSettingsId, Long chatId) {
         findChat(userId, profileSettingsId, chatId);
         return callRepo.findAllByChat_IdAndChat_ProfileSettings_IdAndChat_ProfileSettings_User_Id(
-                chatId,
-                profileSettingsId,
-                userId);
+                chatId, profileSettingsId, userId);
     }
 
     @Transactional(readOnly = true)
-    public Call findById(
-            Long userId,
-            Long profileSettingsId,
-            Long chatId,
-            Long id) {
-        return callRepo
-                .findByIdAndChat_IdAndChat_ProfileSettings_IdAndChat_ProfileSettings_User_Id(
-                        id,
-                        chatId,
-                        profileSettingsId,
-                        userId)
+    public Call findById(Long userId, Long profileSettingsId, Long chatId, Long id) {
+        return callRepo.findByIdAndChat_IdAndChat_ProfileSettings_IdAndChat_ProfileSettings_User_Id(
+                        id, chatId, profileSettingsId, userId)
                 .orElseThrow(() -> notFound(id));
     }
 
     @Transactional
-    public Call update(
-            Long userId,
-            Long profileSettingsId,
-            Long chatId,
-            Long id,
-            Call input) {
+    public Call update(Long userId, Long profileSettingsId, Long chatId, Long id, Call input) {
         Call existing = findById(userId, profileSettingsId, chatId, id);
         existing.setQuestion(input.getQuestion());
         existing.setResponse(input.getResponse());
@@ -70,14 +52,8 @@ public class CallService {
     }
 
     private Chat findChat(Long userId, Long profileSettingsId, Long chatId) {
-        return chatRepo
-                .findByIdAndProfileSettings_IdAndProfileSettings_User_Id(
-                        chatId,
-                        profileSettingsId,
-                        userId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Chat not found: " + chatId));
+        return chatRepo.findByIdAndProfileSettings_IdAndProfileSettings_User_Id(chatId, profileSettingsId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chat not found: " + chatId));
     }
 
     private void synchronizeResponseFlag(Call call) {

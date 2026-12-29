@@ -1,36 +1,29 @@
 package com.example.harnness.Tools.Mcp.McpStorage;
 
-import java.util.Map;
-import java.util.List;
-import java.util.ArrayList;
-
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.Tools.Mcp.McpStorage.Tools.McpTool;
 import com.example.harnness.Tools.Mcp.McpStorage.enums.McpEnvironment;
 import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotBlank;
-
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "mcps")

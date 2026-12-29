@@ -2,7 +2,6 @@ package com.example.harnness.ProfileSettings;
 
 import java.util.List;
 import java.util.Optional;
-
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ProfileSettingsRepo extends JpaRepository<ProfileSettings, Long> {

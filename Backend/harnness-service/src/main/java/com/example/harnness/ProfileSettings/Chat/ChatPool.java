@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,7 +13,8 @@ public class ChatPool {
     private final List<FullChatDto> allChats = new CopyOnWriteArrayList<>();
 
     public void add(FullChatDto chat) {
-        chatsByUser.computeIfAbsent(chat.getEmail(), ignored -> new CopyOnWriteArrayList<>())
+        chatsByUser
+                .computeIfAbsent(chat.getEmail(), ignored -> new CopyOnWriteArrayList<>())
                 .add(chat.getChatId());
         allChats.add(chat);
     }

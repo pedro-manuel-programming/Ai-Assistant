@@ -1,0 +1,11 @@
+services:
+  user-interface:
+    build:
+      context: ../..
+      dockerfile: Frontend/UI/Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - .:/workspace/Frontend/UI
+      - /workspace/Frontend/UI/node_modules
+    command: bun run dev --host 0.0.0.0

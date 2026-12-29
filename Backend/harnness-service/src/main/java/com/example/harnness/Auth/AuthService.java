@@ -1,5 +1,8 @@
 package com.example.harnness.Auth;
 
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
+import com.example.harnness.User.UserService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -7,35 +10,24 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
-
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
-
-import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.security.oauth2.jwt.JwtException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
-import com.example.harnness.User.UserService;
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
-
-import lombok.RequiredArgsConstructor;
-import org.springframework.beans.factory.annotation.Qualifier;
 
 @Service
 @RequiredArgsConstructor
@@ -51,8 +43,10 @@ public class AuthService {
     private final RefreshTokenRepo refreshTokenRepo;
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
+
     @Qualifier("googleJwtDecoder")
     private final JwtDecoder googleJwtDecoder;
+
     private final SecureRandom secureRandom = new SecureRandom();
 
     @Transactional
@@ -81,7 +75,8 @@ public class AuthService {
 
     @Transactional
     public AuthDtos.TokenResponse refresh(AuthDtos.RefreshRequest request) {
-        RefreshToken existing = refreshTokenRepo.findByTokenHash(hash(request.refreshToken()))
+        RefreshToken existing = refreshTokenRepo
+                .findByTokenHash(hash(request.refreshToken()))
                 .filter(token -> !token.isRevoked() && token.getExpiresAt().isAfter(Instant.now()))
                 .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
         existing.setRevoked(true);
@@ -131,8 +126,10 @@ public class AuthService {
                 .subject(String.valueOf(user.getId()))
                 .claim("email", user.getEmail())
                 .build();
-        String accessToken = jwtEncoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+        String accessToken = jwtEncoder
+                .encode(JwtEncoderParameters.from(
+                        JwsHeader.with(MacAlgorithm.HS256).build(), claims))
+                .getTokenValue();
 
         byte[] bytes = new byte[64];
         secureRandom.nextBytes(bytes);
@@ -151,8 +148,8 @@ public class AuthService {
 
     private String hash(String value) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of()
+                    .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to hash refresh token", exception);
         }

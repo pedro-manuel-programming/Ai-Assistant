@@ -1,17 +1,15 @@
 package com.example.harnness.ProfileSettings.Chat;
 
-import com.example.harnness.ProfileSettings.Chat.Call.Call;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.ObjectMapper;
-import java.util.List;
-import java.math.BigDecimal;
-
 import com.example.harnness.Models.Llm.Contracts.LlmMediaDto;
 import com.example.harnness.Models.Llm.Contracts.McpAppDto;
+import com.example.harnness.ProfileSettings.Chat.Call.Call;
 import com.example.harnness.ProfileSettings.Chat.Response.Consumed.Token.Token;
-
+import java.math.BigDecimal;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Getter
 @AllArgsConstructor
@@ -21,33 +19,55 @@ public class ChatHistoryDto {
     private ContentDto response;
 
     public static ChatHistoryDto fromCall(Call call) {
-        return new ChatHistoryDto(
-                new ContentDto(call.getQuestion().getContent(), parseAttachments(call.getQuestion().getAttachmentMetadata()),
-                        inputTokens(call), 0),
+        ChatHistoryDto history = new ChatHistoryDto(
+                new ContentDto(
+                        call.getQuestion().getContent(),
+                        parseAttachments(call.getQuestion().getAttachmentMetadata()),
+                        inputTokens(call),
+                        0),
                 call.getResponse() == null
                         ? null
-                        : new ContentDto(call.getResponse().getContent(), List.of(),
+                        : new ContentDto(
+                                call.getResponse().getContent(),
+                                List.of(),
                                 call.getResponse().getId(),
                                 parseMedia(call.getResponse().getMediaMetadata()),
-                                parseApps(call.getResponse().getMcpAppMetadata()), 0, outputTokens(call)));
+                                parseApps(call.getResponse().getMcpAppMetadata()),
+                                0,
+                                outputTokens(call)));
+        if (history.response != null)
+            history.response.reportedCost = call.getResponse().getReportedCost();
+        return history;
     }
 
     /** Keeps the model context textual; MCP App HTML is UI state, not conversation history. */
     public static ChatHistoryDto forModelContext(Call call) {
         List<McpAppDto> apps = call.getResponse() == null
-                ? List.of() : parseApps(call.getResponse().getMcpAppMetadata()).stream()
+                ? List.of()
+                : parseApps(call.getResponse().getMcpAppMetadata()).stream()
                         .map(ChatHistoryDto::referenceApp)
                         .toList();
         return new ChatHistoryDto(
-                new ContentDto(call.getQuestion().getContent(), List.of()),
+                new ContentDto(
+                        call.getQuestion().getContent(),
+                        parseAttachments(call.getQuestion().getAttachmentMetadata())),
                 call.getResponse() == null
                         ? null
                         : new ContentDto(call.getResponse().getContent(), List.of(), null, List.of(), apps, 0, 0));
     }
 
     private static McpAppDto referenceApp(McpAppDto app) {
-        return new McpAppDto(app.user(), app.labId(), app.mcpName(), app.toolName(),
-                app.resourceUri(), app.mimeType(), null, app.toolInput(), app.toolResult(), app.metadata());
+        return new McpAppDto(
+                app.user(),
+                app.labId(),
+                app.mcpName(),
+                app.toolName(),
+                app.resourceUri(),
+                app.mimeType(),
+                null,
+                app.toolInput(),
+                app.toolResult(),
+                app.metadata());
     }
 
     @Getter
@@ -58,8 +78,13 @@ public class ChatHistoryDto {
         private List<LlmMediaDto> media;
         private int inputTokens;
         private int outputTokens;
+
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private BigDecimal reportedCost;
+
         @com.fasterxml.jackson.annotation.JsonProperty("mcp_app")
         private McpAppDto mcpApp;
+
         @com.fasterxml.jackson.annotation.JsonProperty("mcp_apps")
         private List<McpAppDto> mcpApps;
 
@@ -133,8 +158,7 @@ public class ChatHistoryDto {
     private static List<McpAppDto> parseApps(String metadata) {
         if (metadata == null || metadata.isBlank()) return List.of();
         try {
-            return new ObjectMapper().readValue(metadata,
-                    new TypeReference<List<McpAppDto>>() {});
+            return new ObjectMapper().readValue(metadata, new TypeReference<List<McpAppDto>>() {});
         } catch (Exception exception) {
             try {
                 return List.of(new ObjectMapper().readValue(metadata, McpAppDto.class));

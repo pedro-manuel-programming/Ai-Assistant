@@ -1,14 +1,9 @@
 package com.example.harnness.ProfileSettings.Chat.Call;
 
-import java.time.Instant;
-
 import com.example.harnness.ProfileSettings.Chat.Chat;
 import com.example.harnness.ProfileSettings.Chat.Question.Question;
 import com.example.harnness.ProfileSettings.Chat.Response.Response;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
-import org.hibernate.annotations.CreationTimestamp;
-
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,10 +15,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-
+import java.time.Instant;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "calls")

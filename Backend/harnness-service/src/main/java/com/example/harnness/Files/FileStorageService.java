@@ -6,9 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
@@ -43,7 +41,11 @@ public class FileStorageService {
             try (InputStream input = file.getInputStream()) {
                 Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
             }
-            return new FileDto(name, Files.size(target), normalizeContentType(file.getContentType()), uploaderUrl,
+            return new FileDto(
+                    name,
+                    Files.size(target),
+                    normalizeContentType(file.getContentType()),
+                    uploaderUrl,
                     downloaderBaseUrl + "/" + encodePath(name));
         } catch (IOException exception) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store file", exception);
@@ -91,12 +93,27 @@ public class FileStorageService {
             Files.createDirectories(target.getParent());
             Files.write(target, data);
             String base = "/users/" + userId + "/profile-settings/" + labId + "/files";
-            return new FileDto(cleanName, data.length, normalizeContentType(contentType), base,
+            return new FileDto(
+                    cleanName,
+                    data.length,
+                    normalizeContentType(contentType),
+                    base,
                     publicUrl + base + "/" + encodePath(cleanName));
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Unable to store generated file", exception);
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Unable to store generated file", exception);
         }
+    }
+
+    public String publicFileBaseUrl(Long userId, Long labId) {
+        return publicUrl + "/users/" + userId + "/profile-settings/" + labId + "/files";
+    }
+
+    public String toPublicUrl(String path) {
+        if (path == null || path.isBlank() || path.startsWith("http://") || path.startsWith("https://")) {
+            return path;
+        }
+        return path.startsWith("/") ? publicUrl + path : path;
     }
 
     private String normalizeContentType(String contentType) {
@@ -113,16 +130,24 @@ public class FileStorageService {
 
     private FileDto describe(Path path, String uploaderUrl, String downloaderBaseUrl) {
         try {
-            return new FileDto(path.getFileName().toString(), Files.size(path),
+            return new FileDto(
+                    path.getFileName().toString(),
+                    Files.size(path),
                     Files.probeContentType(path) == null ? "application/octet-stream" : Files.probeContentType(path),
-                    uploaderUrl, downloaderBaseUrl + "/" + encodePath(path.getFileName().toString()));
+                    uploaderUrl,
+                    downloaderBaseUrl + "/" + encodePath(path.getFileName().toString()));
         } catch (IOException exception) {
-            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to read file metadata", exception);
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Unable to read file metadata", exception);
         }
     }
 
     private Path directory(Long userId, Long labId) {
-        return Path.of(storageRoot).toAbsolutePath().normalize().resolve(userId.toString()).resolve(labId.toString());
+        return Path.of(storageRoot)
+                .toAbsolutePath()
+                .normalize()
+                .resolve(userId.toString())
+                .resolve(labId.toString());
     }
 
     private Path resolve(Long userId, Long labId, String name) {
@@ -141,7 +166,8 @@ public class FileStorageService {
     }
 
     private String encodePath(String name) {
-        return java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8)
+                .replace("+", "%20");
     }
 
     private ResponseStatusException notFound(String name) {

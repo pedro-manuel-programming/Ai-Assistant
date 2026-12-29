@@ -6,22 +6,19 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.ProfileSettings.Chat.Call.Call;
+import com.example.harnness.ProfileSettings.Chat.Call.CallRepo;
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import tools.jackson.databind.ObjectMapper;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.ProfileSettings.Chat.Call.Call;
-import com.example.harnness.ProfileSettings.Chat.Call.CallRepo;
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
 
 @ExtendWith(MockitoExtension.class)
 class ChatServiceTest {
@@ -74,8 +71,7 @@ class ChatServiceTest {
         ProfileSettings profileSettings = new ProfileSettings();
         Chat chat = new Chat();
         chat.setName("Support chat");
-        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L))
-                .thenReturn(Optional.of(profileSettings));
+        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L)).thenReturn(Optional.of(profileSettings));
         when(chatRepo.save(chat)).thenReturn(chat);
 
         chatService.create(1L, 2L, chat);
@@ -89,8 +85,7 @@ class ChatServiceTest {
         user.setEmail("alice@example.com");
         ProfileSettings profileSettings = new ProfileSettings();
         when(userRepo.findById(1L)).thenReturn(Optional.of(user));
-        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L))
-                .thenReturn(Optional.of(profileSettings));
+        when(profileSettingsRepo.findByIdAndUser_Id(2L, 1L)).thenReturn(Optional.of(profileSettings));
         when(chatRepo.save(any(Chat.class))).thenAnswer(invocation -> {
             Chat chat = invocation.getArgument(0);
             chat.setId(42L);
@@ -124,10 +119,14 @@ class ChatServiceTest {
         ChatRoundDto round = new ChatRoundDto();
         round.setQuestionContent("Question");
         round.setResponseContent("Response");
+        round.setReportedCost(new java.math.BigDecimal("0.0006"));
         when(objectMapper.writeValueAsString(any())).thenReturn("[]");
 
         chatService.addRound(1L, 2L, "alice@example.com-42", round);
 
-        verify(callRepo).save(any(Call.class));
+        var saved = org.mockito.ArgumentCaptor.forClass(Call.class);
+        verify(callRepo).save(saved.capture());
+        var history = new ObjectMapper().valueToTree(ChatHistoryDto.fromCall(saved.getValue()));
+        assertEquals(0.0006, history.path("response").path("reportedCost").asDouble());
     }
 }

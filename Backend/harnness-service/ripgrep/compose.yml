@@ -1,0 +1,13 @@
+services:
+  harnness-service:
+    environment:
+      # ROOT is the path exposed to the tool; RG_ROOT is the host path mounted below.
+      - HARNNESS_RIPGREP_USERS_${RG_USER_ID:?Set RG_USER_ID}_ROOT=${RG_LOGICAL_ROOT:-/workspace}
+      - HARNNESS_RIPGREP_USERS_${RG_USER_ID}_MOUNT=/lab-share
+    volumes:
+      - type: bind
+        source: ${RG_ROOT:?Set RG_ROOT}
+        target: /lab-share
+        read_only: true
+        bind:
+          create_host_path: false

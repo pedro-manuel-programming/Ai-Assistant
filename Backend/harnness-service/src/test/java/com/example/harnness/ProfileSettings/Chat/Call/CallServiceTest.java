@@ -3,18 +3,16 @@ package com.example.harnness.ProfileSettings.Chat.Call;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.ProfileSettings.Chat.Chat;
+import com.example.harnness.ProfileSettings.Chat.ChatRepo;
+import com.example.harnness.ProfileSettings.Chat.Question.Question;
+import com.example.harnness.ProfileSettings.Chat.Response.Response;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import com.example.harnness.ProfileSettings.Chat.Chat;
-import com.example.harnness.ProfileSettings.Chat.ChatRepo;
-import com.example.harnness.ProfileSettings.Chat.Question.Question;
-import com.example.harnness.ProfileSettings.Chat.Response.Response;
 
 @ExtendWith(MockitoExtension.class)
 class CallServiceTest {

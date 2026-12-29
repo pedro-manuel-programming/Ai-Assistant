@@ -13,18 +13,23 @@ services:
     env_file:
       - .env
     environment:
-      SPRING_AI_OPENAI_API_KEY: ${OPENROUTER_API_KEY}
       SPRING_PROFILES_ACTIVE: dev
+      HARNNESS_CHATGPT_PORT: 8081
+      HARNNESS_CHATGPT_DIRECTORY: /var/lib/harnness/chatgpt
       MYSQL_URL: ${MYSQL_URL:-jdbc:mysql://host.docker.internal:3307/harnness}
       MYSQL_USERNAME: ${MYSQL_USERNAME:-harnness}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-harnness_dev_password}
+      HARNESS_PUBLIC_URL: ${HARNESS_PUBLIC_URL:-http://localhost:8081}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - .:/workspace
+      - /workspace/target
       - maven-cache:/root/.m2
+      - chatgpt-sessions:/var/lib/harnness/chatgpt
     working_dir: /workspace
     command: ["sh", "-c", "sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw spring-boot:run"]
 
 volumes:
   maven-cache:
+  chatgpt-sessions:

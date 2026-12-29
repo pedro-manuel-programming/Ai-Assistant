@@ -1,43 +1,40 @@
 package com.example.harnness.Tools.Mcp;
 
-import java.time.Duration;
-import java.util.List;
-import java.util.Arrays;
-import java.util.Map;
-import java.util.ArrayList;
-import java.util.concurrent.ConcurrentHashMap;
-import java.net.http.HttpRequest;
-import java.net.http.HttpClient;
-import java.util.function.Consumer;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.Optional;
-
-import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
-import org.springframework.ai.mcp.McpToolNamePrefixGenerator;
-import org.springframework.ai.tool.ToolCallback;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
-
+import com.example.harnness.Models.Llm.Contracts.McpAppDto;
+import com.example.harnness.Tools.Mcp.Contracts.McpAppToolCallRequest;
 import com.example.harnness.Tools.Mcp.Contracts.McpInputDto;
 import com.example.harnness.Tools.Mcp.Contracts.RemoteMcpInputDto;
 import com.example.harnness.Tools.Mcp.Contracts.RemoteMcpTransport;
 import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
-
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.client.transport.StdioClientTransport;
-import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpClientTransport;
 import io.modelcontextprotocol.spec.McpSchema;
-import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
-import com.example.harnness.Models.Llm.Contracts.McpAppDto;
-import com.example.harnness.Tools.Mcp.Contracts.McpAppToolCallRequest;
+import jakarta.annotation.PreDestroy;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
-import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.mcp.McpToolNamePrefixGenerator;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Service;
 
 @Service
 @Getter
@@ -45,9 +42,9 @@ import jakarta.annotation.PreDestroy;
 @RequiredArgsConstructor
 public class McpPool {
     private static final Logger log = LoggerFactory.getLogger(McpPool.class);
-    //User & Registered Mcp
-    private final Map<String, Map<String,McpInputDto> > localMcpPool = new ConcurrentHashMap<>();
-    private final Map<String, Map<String,ToolCallback[]> > localMcpToolsPool = new ConcurrentHashMap<>();
+    // User & Registered Mcp
+    private final Map<String, Map<String, McpInputDto>> localMcpPool = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, ToolCallback[]>> localMcpToolsPool = new ConcurrentHashMap<>();
     private final Map<String, Map<String, McpSyncClient>> localMcpClientsPool = new ConcurrentHashMap<>();
     private final Map<String, Map<String, RemoteMcpInputDto>> remoteMcpPool = new ConcurrentHashMap<>();
     private final Map<String, Map<String, ToolCallback[]>> remoteMcpToolsPool = new ConcurrentHashMap<>();
@@ -118,19 +115,19 @@ public class McpPool {
     }
 
     /** Converts a local MCP DTO into the process parameters used by the MCP client. */
-    public ServerParameters toLocalMcp(McpInputDto dto){
+    public ServerParameters toLocalMcp(McpInputDto dto) {
         validateMcp(dto);
         return ServerParameters.builder(dto.getBuilder())
-        .args(splitArgs(dto.getArgs()))
-        .env(dto.getEnv())
-        .build();
+                .args(splitArgs(dto.getArgs()))
+                .env(dto.getEnv())
+                .build();
     }
 
     /** Registers a local MCP configuration for a user. */
-    public void addLocalMcp(String user, McpInputDto mcp){
+    public void addLocalMcp(String user, McpInputDto mcp) {
         validateUser(user);
         validateMcp(mcp);
-        Map<String,McpInputDto> userMcps = localMcpPool.get(user);
+        Map<String, McpInputDto> userMcps = localMcpPool.get(user);
         if (userMcps == null) {
             throw new IllegalArgumentException("User does not exist: " + user);
         }
@@ -139,7 +136,7 @@ public class McpPool {
     }
 
     /** Registers multiple local MCP configurations for a user. */
-    public void addAllLocalMcp(String user, List<McpInputDto> mcpList){
+    public void addAllLocalMcp(String user, List<McpInputDto> mcpList) {
         if (mcpList == null) {
             throw new IllegalArgumentException("MCP list cannot be null");
         }
@@ -149,7 +146,7 @@ public class McpPool {
     }
 
     /** Starts a registered local MCP and caches its client and tools. */
-    public void startLocalMcp(String user, String mcpName){
+    public void startLocalMcp(String user, String mcpName) {
         validateUser(user);
         if (mcpName == null || mcpName.isBlank()) {
             throw new IllegalArgumentException("MCP name cannot be null or blank");
@@ -176,7 +173,8 @@ public class McpPool {
 
         StdioClientTransport transport = new StdioClientTransport(
                 server,
-                new JacksonMcpJsonMapper(tools.jackson.databind.json.JsonMapper.builder().build()));
+                new JacksonMcpJsonMapper(
+                        tools.jackson.databind.json.JsonMapper.builder().build()));
 
         McpSyncClient client = createClient(transport, user, mcpName, true);
 
@@ -191,9 +189,11 @@ public class McpPool {
                 mcpName,
                 client.listTools().tools().stream().map(McpSchema.Tool::name).toList());
 
-        localMcpClientsPool.computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
+        localMcpClientsPool
+                .computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
                 .put(mcpName, client);
-        localMcpToolsPool.computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
+        localMcpToolsPool
+                .computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
                 .put(mcpName, tools);
     }
 
@@ -283,9 +283,11 @@ public class McpPool {
                 user,
                 mcpName,
                 client.listTools().tools().stream().map(McpSchema.Tool::name).toList());
-        remoteMcpClientsPool.computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
+        remoteMcpClientsPool
+                .computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
                 .put(mcpName, client);
-        remoteMcpToolsPool.computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
+        remoteMcpToolsPool
+                .computeIfAbsent(user, ignored -> new ConcurrentHashMap<>())
                 .put(mcpName, tools);
     }
 
@@ -309,8 +311,10 @@ public class McpPool {
         validateUser(user);
         validateMcp(mcp);
         McpSyncClient client = McpClient.sync(new StdioClientTransport(
-                toLocalMcp(mcp),
-                new JacksonMcpJsonMapper(tools.jackson.databind.json.JsonMapper.builder().build()))).build();
+                        toLocalMcp(mcp),
+                        new JacksonMcpJsonMapper(
+                                tools.jackson.databind.json.JsonMapper.builder().build())))
+                .build();
         try {
             client.initialize();
             return client.listTools().tools().stream().map(McpSchema.Tool::name).toList();
@@ -339,8 +343,6 @@ public class McpPool {
         addTools(tools, remoteMcpToolsPool.get(user));
         return tools;
     }
-
-
 
     /** Returns cached tools for the selected persisted MCP configurations. */
     public List<ToolCallback> getTools(String user, List<Mcp> mcps) {
@@ -387,8 +389,7 @@ public class McpPool {
         }
 
         log.info("Reading MCP App resource {} for tool {}", resourceUri, qualifiedToolName);
-        McpSchema.ReadResourceResult result = client.readResource(
-                new McpSchema.ReadResourceRequest(resourceUri));
+        McpSchema.ReadResourceResult result = client.readResource(new McpSchema.ReadResourceRequest(resourceUri));
         if (result == null || result.contents() == null || result.contents().isEmpty()) {
             log.warn("MCP App resource {} returned no content", resourceUri);
             return Optional.empty();
@@ -399,22 +400,27 @@ public class McpPool {
         if (content instanceof McpSchema.TextResourceContents text) {
             resourceText = text.text();
         } else if (content instanceof McpSchema.BlobResourceContents blob) {
-            resourceText = new String(java.util.Base64.getDecoder().decode(blob.blob()),
-                    java.nio.charset.StandardCharsets.UTF_8);
+            resourceText = new String(
+                    java.util.Base64.getDecoder().decode(blob.blob()), java.nio.charset.StandardCharsets.UTF_8);
         } else {
-            log.warn("MCP App resource {} was not readable content: {}", resourceUri, content.getClass().getName());
+            log.warn(
+                    "MCP App resource {} was not readable content: {}",
+                    resourceUri,
+                    content.getClass().getName());
             return Optional.empty();
         }
-        log.info("MCP App resource {} loaded (mimeType={}, chars={})",
-                resourceUri, mimeType, resourceText == null ? 0 : resourceText.length());
-        return Optional.of(new McpAppDto(null, null, null, null,
-                resourceUri, mimeType, resourceText, null, null, Map.of()));
+        log.info(
+                "MCP App resource {} loaded (mimeType={}, chars={})",
+                resourceUri,
+                mimeType,
+                resourceText == null ? 0 : resourceText.length());
+        return Optional.of(
+                new McpAppDto(null, null, null, null, resourceUri, mimeType, resourceText, null, null, Map.of()));
     }
 
     /** Calls a tool requested by an embedded MCP App through its owning client. */
     public McpSchema.CallToolResult callAppTool(McpAppToolCallRequest request) {
-        if (request == null || isBlank(request.user()) || isBlank(request.mcpName())
-                || isBlank(request.toolName())) {
+        if (request == null || isBlank(request.user()) || isBlank(request.mcpName()) || isBlank(request.toolName())) {
             throw new IllegalArgumentException("user, mcpName, and toolName are required");
         }
         McpSyncClient client = clientFor(request.user(), request.mcpName());
@@ -427,8 +433,7 @@ public class McpPool {
             throw new IllegalArgumentException("Tool does not belong to MCP: " + request.toolName());
         }
         return client.callTool(new McpSchema.CallToolRequest(
-                request.toolName(),
-                request.arguments() == null ? Map.of() : request.arguments()));
+                request.toolName(), request.arguments() == null ? Map.of() : request.arguments()));
     }
 
     /** Lists tools exposed by the MCP connection that owns an App. */
@@ -441,12 +446,18 @@ public class McpPool {
     }
 
     private McpSyncClient clientFor(String user, String mcpName) {
-        McpSyncClient client = Optional.ofNullable(localMcpClientsPool.get(user))
-                .map(clients -> clients.get(mcpName))
-                .orElse(null);
+        McpSyncClient client = findClient(localMcpClientsPool.get(user), mcpName);
         if (client != null) return client;
-        return Optional.ofNullable(remoteMcpClientsPool.get(user))
-                .map(clients -> clients.get(mcpName))
+        return findClient(remoteMcpClientsPool.get(user), mcpName);
+    }
+
+    private McpSyncClient findClient(Map<String, McpSyncClient> clients, String providerName) {
+        if (clients == null) return null;
+        return clients.entrySet().stream()
+                .filter(entry -> entry.getKey().equals(providerName)
+                        || McpToolNameParser.providerSafe(entry.getKey()).equals(providerName))
+                .map(Map.Entry::getValue)
+                .findFirst()
                 .orElse(null);
     }
 
@@ -468,17 +479,15 @@ public class McpPool {
 
     /** Returns whether the requested MCP currently has an active client. */
     public boolean isLoaded(String user, String mcpName, String type) {
-        Map<String, McpSyncClient> clients = "local".equalsIgnoreCase(type)
-                ? localMcpClientsPool.get(user)
-                : remoteMcpClientsPool.get(user);
+        Map<String, McpSyncClient> clients =
+                "local".equalsIgnoreCase(type) ? localMcpClientsPool.get(user) : remoteMcpClientsPool.get(user);
         return clients != null && clients.containsKey(mcpName);
     }
 
     /** Pings an active MCP client and reports whether it is healthy. */
     public boolean checkHealth(String user, String mcpName, String type) {
-        Map<String, McpSyncClient> clients = "local".equalsIgnoreCase(type)
-                ? localMcpClientsPool.get(user)
-                : remoteMcpClientsPool.get(user);
+        Map<String, McpSyncClient> clients =
+                "local".equalsIgnoreCase(type) ? localMcpClientsPool.get(user) : remoteMcpClientsPool.get(user);
         McpSyncClient client = clients == null ? null : clients.get(mcpName);
         if (client == null) {
             return false;
@@ -493,9 +502,8 @@ public class McpPool {
 
     /** Refreshes the tools cached for an active MCP client. */
     public void refreshTools(String user, String mcpName, String type) {
-        Map<String, McpSyncClient> clients = "local".equalsIgnoreCase(type)
-                ? localMcpClientsPool.get(user)
-                : remoteMcpClientsPool.get(user);
+        Map<String, McpSyncClient> clients =
+                "local".equalsIgnoreCase(type) ? localMcpClientsPool.get(user) : remoteMcpClientsPool.get(user);
         McpSyncClient client = clients == null ? null : clients.get(mcpName);
         if (client != null) {
             refreshTools(user, mcpName, type, client.listTools().tools(), client);
@@ -513,12 +521,10 @@ public class McpPool {
 
     /** Stops an MCP client and removes its cached configuration and tools. */
     public void stop(String user, String mcpName, String type) {
-        Map<String, McpSyncClient> clients = "local".equalsIgnoreCase(type)
-                ? localMcpClientsPool.get(user)
-                : remoteMcpClientsPool.get(user);
-        Map<String, ToolCallback[]> tools = "local".equalsIgnoreCase(type)
-                ? localMcpToolsPool.get(user)
-                : remoteMcpToolsPool.get(user);
+        Map<String, McpSyncClient> clients =
+                "local".equalsIgnoreCase(type) ? localMcpClientsPool.get(user) : remoteMcpClientsPool.get(user);
+        Map<String, ToolCallback[]> tools =
+                "local".equalsIgnoreCase(type) ? localMcpToolsPool.get(user) : remoteMcpToolsPool.get(user);
         McpSyncClient client = clients == null ? null : clients.remove(mcpName);
         if (client != null) {
             client.closeGracefully();
@@ -592,10 +598,7 @@ public class McpPool {
 
     /** Creates and initializes a remote MCP client, closing it if initialization fails. */
     private McpSyncClient createRemoteClient(
-            String user,
-            String mcpName,
-            RemoteMcpInputDto mcp,
-            RemoteMcpTransport transportType) {
+            String user, String mcpName, RemoteMcpInputDto mcp, RemoteMcpTransport transportType) {
         McpSyncClient client = null;
         try {
             client = createClient(createRemoteTransport(mcp, transportType), user, mcpName, false);
@@ -610,9 +613,7 @@ public class McpPool {
     }
 
     /** Builds the transport implementation for the selected remote protocol. */
-    private McpClientTransport createRemoteTransport(
-            RemoteMcpInputDto mcp,
-            RemoteMcpTransport transportType) {
+    private McpClientTransport createRemoteTransport(RemoteMcpInputDto mcp, RemoteMcpTransport transportType) {
         HttpClient.Builder clientBuilder = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .followRedirects(HttpClient.Redirect.NORMAL);
@@ -627,7 +628,8 @@ public class McpPool {
                     .httpRequestCustomizer((request, method, uri, body, context) -> requestCustomizer.accept(request))
                     .build();
             case STREAMABLE_HTTP -> new CompatibleStreamableHttpTransport(mcp.getUrl(), mcp.getHeaders());
-            case AUTO -> throw new IllegalArgumentException("AUTO transport must be resolved before creating a transport");
+            case AUTO -> throw new IllegalArgumentException(
+                    "AUTO transport must be resolved before creating a transport");
         };
     }
 
@@ -647,23 +649,15 @@ public class McpPool {
     }
 
     /** Creates a configured MCP client with a tool-change callback. */
-    private McpSyncClient createClient(
-            McpClientTransport transport,
-            String user,
-            String mcpName,
-            boolean local) {
+    private McpSyncClient createClient(McpClientTransport transport, String user, String mcpName, boolean local) {
         AtomicReference<McpSyncClient> reference = new AtomicReference<>();
         McpSyncClient client = McpClient.sync(transport)
                 .requestTimeout(Duration.ofSeconds(30))
                 .capabilities(McpSchema.ClientCapabilities.builder()
                         .extensions(Map.of("io.modelcontextprotocol/ui", Map.of()))
                         .build())
-                .toolsChangeConsumer(tools -> refreshTools(
-                        user,
-                        mcpName,
-                        local ? "local" : "remote",
-                        tools,
-                        reference.get()))
+                .toolsChangeConsumer(
+                        tools -> refreshTools(user, mcpName, local ? "local" : "remote", tools, reference.get()))
                 .build();
         reference.set(client);
         return client;
@@ -671,40 +665,30 @@ public class McpPool {
 
     /** Updates persistent tool metadata and the in-memory callback cache. */
     private void refreshTools(
-            String user,
-            String mcpName,
-            String type,
-            List<McpSchema.Tool> tools,
-            McpSyncClient client) {
+            String user, String mcpName, String type, List<McpSchema.Tool> tools, McpSyncClient client) {
         profileMcpService.synchronizeTools(
-                user,
-                mcpName,
-                tools.stream().map(McpSchema.Tool::name).toList());
+                user, mcpName, tools.stream().map(McpSchema.Tool::name).toList());
         if (client == null) {
             return;
         }
         ToolCallback[] callbacks = toolProvider(client, mcpName).getToolCallbacks();
-        Map<String, ToolCallback[]> callbackPool = "local".equalsIgnoreCase(type)
-                ? localMcpToolsPool.get(user)
-                : remoteMcpToolsPool.get(user);
+        Map<String, ToolCallback[]> callbackPool =
+                "local".equalsIgnoreCase(type) ? localMcpToolsPool.get(user) : remoteMcpToolsPool.get(user);
         if (callbackPool != null) {
             callbackPool.put(mcpName, callbacks);
         }
     }
 
     /** Creates the Spring AI tool provider with MCP-prefixed tool names. */
-    private SyncMcpToolCallbackProvider toolProvider(
-            McpSyncClient client,
-            String mcpName) {
-        McpToolNamePrefixGenerator prefixGenerator =
-                (connectionInfo, tool) -> mcpName + "__" + tool.name();
+    private SyncMcpToolCallbackProvider toolProvider(McpSyncClient client, String mcpName) {
+        McpToolNamePrefixGenerator prefixGenerator = (connectionInfo, tool) ->
+                McpToolNameParser.providerSafe(mcpName) + "__" + McpToolNameParser.providerSafe(tool.name());
 
         return SyncMcpToolCallbackProvider.builder()
                 .mcpClients(client)
                 .toolNamePrefixGenerator(prefixGenerator)
                 .build();
     }
-
 
     /** Closes every client in a client registry. */
     private void closeClients(Map<String, McpSyncClient> clients) {

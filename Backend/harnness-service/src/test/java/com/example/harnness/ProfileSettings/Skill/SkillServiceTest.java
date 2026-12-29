@@ -3,18 +3,16 @@ package com.example.harnness.ProfileSettings.Skill;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.User.User;
 import java.util.List;
 import java.util.Optional;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.User.User;
 
 @ExtendWith(MockitoExtension.class)
 class SkillServiceTest {
@@ -46,7 +44,8 @@ class SkillServiceTest {
         ProfileSettings profile = profile(11L, "Research");
         Skill skill = skill(2L, "Research", profile);
         when(profileSettingsRepo.findByIdAndUser_Id(11L, 1L)).thenReturn(Optional.of(profile));
-        when(skillRepo.findAllByProfileSettings_IdAndProfileSettings_User_Id(11L, 1L)).thenReturn(List.of(skill));
+        when(skillRepo.findAllByProfileSettings_IdAndProfileSettings_User_Id(11L, 1L))
+                .thenReturn(List.of(skill));
 
         assertThat(skillService.findAll(1L, 11L)).extracting(SkillDto::getName).containsExactly("Research");
     }

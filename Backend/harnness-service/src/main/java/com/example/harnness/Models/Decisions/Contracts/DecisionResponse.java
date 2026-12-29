@@ -1,9 +1,7 @@
 package com.example.harnness.Models.Decisions.Contracts;
 
-import java.util.Map;
-
 import com.fasterxml.jackson.annotation.JsonProperty;
-
+import java.util.Map;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -37,8 +35,10 @@ public class DecisionResponse {
     public static class DecisionUsage {
         @JsonProperty("input_tokens")
         private Integer inputTokens;
+
         @JsonProperty("output_tokens")
         private Integer outputTokens;
+
         private Double cost;
     }
 }

@@ -1,13 +1,6 @@
 package com.example.harnness.GlobalSettings;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 import com.fasterxml.jackson.annotation.JsonIgnore;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,13 +14,21 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
+import java.util.HashMap;
+import java.util.Map;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
-@Table(name = "global_tool_settings", uniqueConstraints = @UniqueConstraint(
-        name = "uk_global_tool_setting_name", columnNames = {"global_tool_config_id", "name"}))
+@Table(
+        name = "global_tool_settings",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_global_tool_setting_name",
+                        columnNames = {"global_tool_config_id", "name"}))
 @Getter
 @Setter
 @NoArgsConstructor

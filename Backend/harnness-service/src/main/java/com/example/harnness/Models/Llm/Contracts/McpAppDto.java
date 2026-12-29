@@ -12,5 +12,4 @@ public record McpAppDto(
         String content,
         String toolInput,
         String toolResult,
-        Map<String, Object> metadata) {
-}
+        Map<String, Object> metadata) {}

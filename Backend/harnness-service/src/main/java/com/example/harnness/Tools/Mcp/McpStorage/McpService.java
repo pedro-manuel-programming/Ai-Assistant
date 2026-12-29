@@ -1,27 +1,25 @@
 package com.example.harnness.Tools.Mcp.McpStorage;
 
-import java.util.List;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Collection;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
 import com.example.harnness.ProfileSettings.ProfileSettings;
 import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.User.User;
-import com.example.harnness.User.UserRepo;
-import com.example.harnness.User.UserService;
 import com.example.harnness.Tools.Mcp.Contracts.RemoteMcpInputDto;
 import com.example.harnness.Tools.Mcp.McpStorage.Tools.McpTool;
 import com.example.harnness.Tools.Mcp.McpStorage.Tools.McpToolService;
 import com.example.harnness.Tools.Mcp.McpStorage.enums.McpEnvironment;
 import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
-
+import com.example.harnness.Tools.Mcp.McpToolNameParser;
+import com.example.harnness.User.User;
+import com.example.harnness.User.UserRepo;
+import com.example.harnness.User.UserService;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service("profileMcpService")
 @RequiredArgsConstructor
@@ -33,9 +31,7 @@ public class McpService {
     private final McpToolService mcpToolService;
 
     @Transactional
-    public void registerDefault(
-            String email,
-            com.example.harnness.Tools.Mcp.Contracts.McpInputDto input) {
+    public void registerDefault(String email, com.example.harnness.Tools.Mcp.Contracts.McpInputDto input) {
         User user = userRepo.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found: " + email));
         ProfileSettings profile = profileSettingsRepo
@@ -152,7 +148,8 @@ public class McpService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Default profile not found"));
         ProfileSettings targetProfile = profileSettingsRepo
                 .findByUser_IdAndNameIgnoreCase(user.getId(), profileName)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found: " + profileName));
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found: " + profileName));
         Mcp mcp = defaultProfile.getMcps().stream()
                 .filter(candidate -> mcpName.equals(candidate.getName()))
                 .findFirst()
@@ -173,7 +170,8 @@ public class McpService {
         Mcp mcp = defaultProfile.getMcps().stream()
                 .filter(candidate -> mcpId.equals(candidate.getId()))
                 .findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MCP not found in default profile: " + mcpId));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "MCP not found in default profile: " + mcpId));
         if (targetProfile.getMcps().stream().noneMatch(candidate -> mcpId.equals(candidate.getId()))) {
             targetProfile.getMcps().add(mcp);
             profileSettingsRepo.save(targetProfile);
@@ -191,7 +189,6 @@ public class McpService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MCP not found: " + mcpName));
         mcpToolService.synchronize(mcp, toolNames);
     }
-
 
     @Transactional
     public Mcp create(Long userId, Long profileSettingsId, Mcp mcp) {
@@ -225,7 +222,9 @@ public class McpService {
     @Transactional(readOnly = true)
     public Mcp findByName(Long userId, Long profileSettingsId, String name) {
         return findProfileSettings(userId, profileSettingsId).getMcps().stream()
-                .filter(mcp -> name != null && name.equals(mcp.getName()))
+                .filter(mcp -> name != null
+                        && (name.equals(mcp.getName())
+                                || McpToolNameParser.providerSafe(mcp.getName()).equals(name)))
                 .findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "MCP not found: " + name));
     }
@@ -251,9 +250,9 @@ public class McpService {
     }
 
     private ProfileSettings findProfileSettings(Long userId, Long profileSettingsId) {
-        return profileSettingsRepo.findByIdAndUser_Id(profileSettingsId, userId)
+        return profileSettingsRepo
+                .findByIdAndUser_Id(profileSettingsId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Profile settings not found: " + profileSettingsId));
+                        HttpStatus.NOT_FOUND, "Profile settings not found: " + profileSettingsId));
     }
 }

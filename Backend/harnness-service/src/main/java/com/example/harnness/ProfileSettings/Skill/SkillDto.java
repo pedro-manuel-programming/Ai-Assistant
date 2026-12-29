@@ -14,7 +14,12 @@ public class SkillDto {
     private String profileName;
 
     public static SkillDto from(Skill skill) {
-        return new SkillDto(skill.getId(), skill.getName(), skill.getDescription(), skill.getContent(),
-                skill.getProfileSettings().getId(), skill.getProfileSettings().getName());
+        return new SkillDto(
+                skill.getId(),
+                skill.getName(),
+                skill.getDescription(),
+                skill.getContent(),
+                skill.getProfileSettings().getId(),
+                skill.getProfileSettings().getName());
     }
 }

@@ -1,19 +1,16 @@
 package com.example.harnness.ProfileSettings;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import com.example.harnness.User.User;
-import com.example.harnness.ProfileSettings.GlobalContext.GlobalContext;
-import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
 import com.example.harnness.ProfileSettings.Chat.Chat;
-import com.example.harnness.Tools.Native.NativeTool;
+import com.example.harnness.ProfileSettings.GlobalContext.GlobalContext;
+import com.example.harnness.ProfileSettings.LabPath.LabPath;
 import com.example.harnness.ProfileSettings.Skill.Skill;
-
-import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.example.harnness.ProfileSettings.SystemPrompt.SystemPrompt;
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
+import com.example.harnness.Tools.Native.NativeTool;
+import com.example.harnness.User.User;
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
-
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -22,23 +19,28 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
+import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
-import jakarta.persistence.JoinTable;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.NotBlank;
-
+import java.util.ArrayList;
+import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "profile_settings", uniqueConstraints = {
-        @UniqueConstraint(name = "uk_profile_settings_user_name", columnNames = {"user_id", "name"})
-})
+@Table(
+        name = "profile_settings",
+        uniqueConstraints = {
+            @UniqueConstraint(
+                    name = "uk_profile_settings_user_name",
+                    columnNames = {"user_id", "name"})
+        })
 @Getter
 @Setter
 @NoArgsConstructor
@@ -133,4 +135,12 @@ public class ProfileSettings {
     @JsonIgnore
     @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Skill> skills = new ArrayList<>();
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<SystemPrompt> systemPrompts = new ArrayList<>();
+
+    @JsonIgnore
+    @OneToMany(mappedBy = "profileSettings", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<LabPath> paths = new ArrayList<>();
 }

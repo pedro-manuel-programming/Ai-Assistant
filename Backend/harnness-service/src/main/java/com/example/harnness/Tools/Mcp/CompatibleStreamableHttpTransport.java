@@ -1,5 +1,9 @@
 package com.example.harnness.Tools.Mcp;
 
+import io.modelcontextprotocol.json.TypeRef;
+import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.spec.McpClientTransport;
+import io.modelcontextprotocol.spec.McpSchema;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -9,27 +13,20 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
-
-
-import io.modelcontextprotocol.json.TypeRef;
-import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
-import io.modelcontextprotocol.spec.McpClientTransport;
-import io.modelcontextprotocol.spec.McpSchema;
 import reactor.core.publisher.Mono;
 
 /** Streamable HTTP transport that accepts empty 202 notification responses. */
 public final class CompatibleStreamableHttpTransport implements McpClientTransport {
     private final URI endpoint;
     private final HttpClient client;
-    private final JacksonMcpJsonMapper mapper = new JacksonMcpJsonMapper(tools.jackson.databind.json.JsonMapper.builder().build());
+    private final JacksonMcpJsonMapper mapper = new JacksonMcpJsonMapper(
+            tools.jackson.databind.json.JsonMapper.builder().build());
     private final Consumer<HttpRequest.Builder> requestCustomizer;
     private volatile String sessionId;
     private volatile Function<Mono<McpSchema.JSONRPCMessage>, Mono<McpSchema.JSONRPCMessage>> messageHandler;
-    private volatile Consumer<Throwable> exceptionHandler = ignored -> { };
+    private volatile Consumer<Throwable> exceptionHandler = ignored -> {};
 
-    public CompatibleStreamableHttpTransport(
-            String endpoint,
-            Map<String, String> headers) {
+    public CompatibleStreamableHttpTransport(String endpoint, Map<String, String> headers) {
         this.endpoint = URI.create(endpoint);
         this.client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
@@ -72,19 +69,24 @@ public final class CompatibleStreamableHttpTransport implements McpClientTranspo
 
     private void handleResponse(HttpResponse<String> response, reactor.core.publisher.MonoSink<Void> sink) {
         response.headers().firstValue("Mcp-Session-Id").ifPresent(value -> sessionId = value);
-        if (response.statusCode() == 202 || response.body() == null || response.body().isBlank()) {
+        if (response.statusCode() == 202
+                || response.body() == null
+                || response.body().isBlank()) {
             sink.success();
             return;
         }
         if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            fail(new IllegalStateException("MCP request failed with HTTP " + response.statusCode()
-                    + ": " + response.body()), sink);
+            fail(
+                    new IllegalStateException(
+                            "MCP request failed with HTTP " + response.statusCode() + ": " + response.body()),
+                    sink);
             return;
         }
         try {
             String contentType = response.headers().firstValue("Content-Type").orElse("");
             List<String> messages = contentType.toLowerCase().contains("text/event-stream")
-                    ? response.body().lines()
+                    ? response.body()
+                            .lines()
                             .filter(line -> line.startsWith("data:"))
                             .map(line -> line.substring(5).trim())
                             .filter(line -> !line.isBlank())
@@ -123,7 +125,6 @@ public final class CompatibleStreamableHttpTransport implements McpClientTranspo
 
     @Override
     public void setExceptionHandler(Consumer<Throwable> handler) {
-        this.exceptionHandler = handler == null ? ignored -> { } : handler;
+        this.exceptionHandler = handler == null ? ignored -> {} : handler;
     }
-
 }

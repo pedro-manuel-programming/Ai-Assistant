@@ -4,7 +4,11 @@ public final class McpToolNameParser {
 
     private static final String SEPARATOR = "__";
 
-    private McpToolNameParser() {
+    private McpToolNameParser() {}
+
+    public static String providerSafe(String value) {
+        String safe = value == null ? "" : value.replaceAll("[^A-Za-z0-9_-]", "_");
+        return safe.length() > 64 ? safe.substring(0, 64) : safe;
     }
 
     public static Parts split(String qualifiedName) {
@@ -14,8 +18,7 @@ public final class McpToolNameParser {
 
         int separatorIndex = qualifiedName.indexOf(SEPARATOR);
         if (separatorIndex <= 0 || separatorIndex + SEPARATOR.length() >= qualifiedName.length()) {
-            throw new IllegalArgumentException(
-                    "Tool name must use the format <mcpName>__<toolName>: " + qualifiedName);
+            throw new IllegalArgumentException("Tool name must use the format <mcpName>__<toolName>: " + qualifiedName);
         }
 
         return new Parts(
@@ -23,6 +26,5 @@ public final class McpToolNameParser {
                 qualifiedName.substring(separatorIndex + SEPARATOR.length()));
     }
 
-    public record Parts(String mcpName, String toolName) {
-    }
+    public record Parts(String mcpName, String toolName) {}
 }

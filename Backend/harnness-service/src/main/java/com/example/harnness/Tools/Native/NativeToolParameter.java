@@ -15,8 +15,12 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "native_tool_parameters", uniqueConstraints = @UniqueConstraint(
-        name = "uk_native_tool_parameter_name", columnNames = {"native_tool_id", "name"}))
+@Table(
+        name = "native_tool_parameters",
+        uniqueConstraints =
+                @UniqueConstraint(
+                        name = "uk_native_tool_parameter_name",
+                        columnNames = {"native_tool_id", "name"}))
 @Getter
 @Setter
 @NoArgsConstructor

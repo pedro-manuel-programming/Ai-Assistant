@@ -1,9 +1,8 @@
 package com.example.harnness.Models.Llm;
 
+import com.example.harnness.Models.Llm.Contracts.LlmOptions;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.stereotype.Component;
-
-import com.example.harnness.Models.Llm.Contracts.LlmOptions;
 
 @Component
 public class LlmOptionsMapper {
@@ -14,7 +13,9 @@ public class LlmOptionsMapper {
         }
 
         OpenAiChatOptions.Builder builder = OpenAiChatOptions.builder()
-                .model(options.getModel());
+                .model(options.getModel())
+                .streamUsage(options.getStreamUsage() == null || options.getStreamUsage())
+                .parallelToolCalls(options.getParallelToolCalls() == null || options.getParallelToolCalls());
 
         if (options.getTemperature() != null) {
             builder.temperature(options.getTemperature().doubleValue());
@@ -57,9 +58,6 @@ public class LlmOptionsMapper {
         }
         if (options.getUser() != null) {
             builder.user(options.getUser());
-        }
-        if (options.getStreamUsage() != null) {
-            builder.streamUsage(options.getStreamUsage());
         }
         if (options.getParallelToolCalls() != null) {
             builder.parallelToolCalls(options.getParallelToolCalls());

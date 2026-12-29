@@ -1,5 +1,15 @@
 package com.example.harnness.Tools.Mcp.Status;
 
+import com.example.harnness.ProfileSettings.ProfileSettings;
+import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
+import com.example.harnness.Tools.Mcp.McpAppContext;
+import com.example.harnness.Tools.Mcp.McpAppToolCallback;
+import com.example.harnness.Tools.Mcp.McpPool;
+import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
+import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
+import com.example.harnness.Tools.Native.NativeToolOrchestrator;
+import com.example.harnness.Tools.Native.NativeToolService;
+import com.example.harnness.User.UserRepo;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
@@ -7,25 +17,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-
+import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.example.harnness.ProfileSettings.ProfileSettings;
-import com.example.harnness.ProfileSettings.ProfileSettingsRepo;
-import com.example.harnness.User.UserRepo;
-import com.example.harnness.Tools.Mcp.McpPool;
-import com.example.harnness.Tools.Mcp.McpAppContext;
-import com.example.harnness.Tools.Mcp.McpAppToolCallback;
-import com.example.harnness.Tools.Mcp.McpStorage.Mcp;
-import com.example.harnness.Tools.Mcp.McpStorage.enums.McpLoadPolicy;
-import com.example.harnness.Tools.Native.LlmExtender;
-import com.example.harnness.Tools.Native.NativeToolService;
-
-import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -36,7 +33,7 @@ public class McpRuntimeService {
     private final ProfileSettingsRepo profileSettingsRepo;
     private final UserRepo userRepo;
     private final McpPool mcpPool;
-    private final LlmExtender llmExtender;
+    private final NativeToolOrchestrator nativeTools;
     private final NativeToolService nativeToolService;
     private final Map<String, Integer> retryAttempts = new ConcurrentHashMap<>();
     private final Map<String, Instant> retryAfter = new ConcurrentHashMap<>();
@@ -60,19 +57,13 @@ public class McpRuntimeService {
     }
 
     @Transactional
-    public List<ToolCallback> getToolsForProfile(
-            String email,
-            String profileName,
-            McpAppContext appContext) {
+    public List<ToolCallback> getToolsForProfile(String email, String profileName, McpAppContext appContext) {
         return getToolsForProfile(email, profileName, appContext, null);
     }
 
     @Transactional
     public List<ToolCallback> getToolsForProfile(
-            String email,
-            String profileName,
-            McpAppContext appContext,
-            String modelCallId) {
+            String email, String profileName, McpAppContext appContext, String modelCallId) {
         Long userId = userRepo.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + email))
                 .getId();
@@ -83,36 +74,31 @@ public class McpRuntimeService {
                 .findByUser_IdAndNameIgnoreCase(userId, selectedProfile)
                 .orElseThrow(() -> new IllegalArgumentException("Profile not found: " + selectedProfile));
 
-        profile.getMcps().stream()
-                .filter(Mcp::isEnabled)
-                .forEach(mcp -> {
-                    if (!mcpPool.isLoaded(email, mcp.getName(), mcp.getType())) {
-                        load(profile, mcp);
-                    }
-                });
+        profile.getMcps().stream().filter(Mcp::isEnabled).forEach(mcp -> {
+            if (!mcpPool.isLoaded(email, mcp.getName(), mcp.getType())) {
+                load(profile, mcp);
+            }
+        });
 
-        List<ToolCallback> tools = new java.util.ArrayList<>(mcpPool.getTools(email, profile.getMcps().stream()
-                .filter(Mcp::isEnabled)
-                .toList()));
+        List<ToolCallback> tools = new java.util.ArrayList<>(mcpPool.getTools(
+                email, profile.getMcps().stream().filter(Mcp::isEnabled).toList()));
+        tools.removeIf(tool -> Set.of("search__web_search", "search__web_fetch")
+                .contains(tool.getToolDefinition().name()));
         if (appContext != null) {
             tools = tools.stream()
                     .map(tool -> new McpAppToolCallback(tool, email, mcpPool, appContext))
                     .map(ToolCallback.class::cast)
                     .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
         }
-        tools.add(llmExtender.imageGenerationTool(userId, profile.getId(), appContext));
-        tools.add(llmExtender.imageModelsTool());
-        tools.add(llmExtender.mathRenderingTool(appContext));
-        tools.add(llmExtender.mcpAppMetadataTool(appContext));
-        tools.add(llmExtender.searxngSearchTool(modelCallId));
+        tools.addAll(nativeTools.labTools(userId, profile.getId(), appContext, modelCallId));
         nativeToolService.ensureDefaults(profile);
         return tools;
     }
 
-
     @Transactional
     public void ensureStarted(Long userId, Long profileSettingsId, Long mcpId) {
-        ProfileSettings profile = profileSettingsRepo.findByIdAndUser_Id(profileSettingsId, userId)
+        ProfileSettings profile = profileSettingsRepo
+                .findByIdAndUser_Id(profileSettingsId, userId)
                 .orElseThrow(() -> new IllegalArgumentException("Profile settings not found: " + profileSettingsId));
         Mcp mcp = profile.getMcps().stream()
                 .filter(candidate -> mcpId.equals(candidate.getId()))
@@ -140,8 +126,7 @@ public class McpRuntimeService {
         profileSettingsRepo.findAll().forEach(profile -> profile.getMcps().stream()
                 .filter(Mcp::isEnabled)
                 .filter(mcp -> mcpPool.isLoaded(profile.getUser().getEmail(), mcp.getName(), mcp.getType()))
-                .forEach(mcp -> mcpPool.refreshTools(
-                        profile.getUser().getEmail(), mcp.getName(), mcp.getType())));
+                .forEach(mcp -> mcpPool.refreshTools(profile.getUser().getEmail(), mcp.getName(), mcp.getType())));
     }
 
     public void retryFailedMcps() {
@@ -307,7 +292,6 @@ public class McpRuntimeService {
     }
 
     private void putStatus(String user, Mcp mcp, McpRuntimeStatus status, String error) {
-        statuses.put(runtimeKey(user, mcp), new McpStatusDto(
-                mcp.getId(), mcp.getName(), status, Instant.now(), error));
+        statuses.put(runtimeKey(user, mcp), new McpStatusDto(mcp.getId(), mcp.getName(), status, Instant.now(), error));
     }
 }

@@ -1,11 +1,8 @@
 package com.example.harnness.Tools.Mcp.Status;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
-import lombok.RequiredArgsConstructor;
-
-import com.example.harnness.Tools.Mcp.Status.McpRuntimeService;
 
 @Component
 @RequiredArgsConstructor
